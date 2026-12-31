@@ -1,13 +1,15 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  BookOpen, Check, ChevronLeft, ChevronRight, Clock3, Expand, Headphones, Lock, Pause, PenLine,
-  Play, ShieldAlert, TriangleAlert, Volume2,
+  BookOpen, Check, ChevronLeft, ChevronRight, Clock3, Copy, Expand, FileText, Headphones, Image as ImageIcon,
+  Lock, Pause, PenLine, Play, ShieldAlert, TriangleAlert, Volume2,
 } from 'lucide-react';
 import ExamIntro from '../components/ExamIntro.jsx';
 import ExamTopBar from '../components/ExamTopBar.jsx';
 import Modal from '../components/Modal.jsx';
+import ReadingCopyLayer from '../components/ReadingCopyLayer.jsx';
 import SpeakingExam from './SpeakingExam.jsx';
+import { PAPER_READING_TEXT } from '../data/paperReadingText.js';
 import { formatClock } from '../lib/format.js';
 import { partBandEquivalent, readinessLabel } from '../lib/band.js';
 import { clearSession, loadSession, makeId, recordMockAttempt, saveAttempt, saveSession } from '../lib/storage.js';
@@ -500,9 +502,13 @@ function PaperReadingExam({ book, testId, test, mockId, practicePart }) {
   const [zoomPage, setZoomPage] = useState(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [mobilePane, setMobilePane] = useState('answers');
+  const [viewMode, setViewMode] = useState('paper');
   const submittedRef = useRef(false);
   const range = useMemo(() => paperRange(test, 'reading', isPart ? practicePart : null), [test, isPart, practicePart]);
   const totalQuestions = range.to - range.from + 1;
+  const copyPassages = PAPER_READING_TEXT?.[test.book]?.[test.id] || [];
+  const firstPassageNo = isPart ? Number(practicePart) : 1;
+  const visiblePassages = isPart ? copyPassages.filter((_, i) => i === firstPassageNo - 1) : copyPassages;
 
   const finalize = (auto = false) => {
     if (submittedRef.current) return;
@@ -547,6 +553,7 @@ function PaperReadingExam({ book, testId, test, mockId, practicePart }) {
     setDeadline(dl);
     setAnswers({});
     setPageIndex(0);
+    setViewMode('paper');
     setPhase('exam');
     saveSession(book, testId, sessionName, { deadline: dl, answers: {}, pageIndex: 0, section: 'reading' });
   };
@@ -569,11 +576,13 @@ function PaperReadingExam({ book, testId, test, mockId, practicePart }) {
           'The 20-minute clock starts as soon as you begin and cannot be paused.',
           'Use Prev / Next or the page numbers to move through the original pages. Enlarge any page if you need to.',
           `Answer sheet contains Questions ${range.from}–${range.to} only. Submit before the clock reaches zero.`,
+          'Switch the left pane to Selectable text to copy/paste or drag words from the passage into an answer blank.',
           'Your score is exact for this passage, with a 40-question band equivalent.',
         ] : [
           'The 60-minute clock starts as soon as you begin and cannot be paused.',
           'Use Prev / Next or the page numbers to move through all passages and questions.',
           'Type your answers on the right; every answer can be changed until you submit.',
+          'Switch the left pane to Selectable text to copy/paste or drag words from the passage into an answer blank.',
           'When time runs out, the paper submits itself and your band is shown immediately.',
         ]}
         onStart={start}
@@ -596,7 +605,46 @@ function PaperReadingExam({ book, testId, test, mockId, practicePart }) {
       </div>
       <div className="paper-workspace">
         <section className={`paper-left ${mobilePane !== 'paper' ? 'mobile-hidden' : ''}`}>
-          <PaperViewer pages={test.reading.pageFiles} pageIndex={pageIndex} setPageIndex={setPageIndex} onZoom={setZoomPage} label={`Cambridge ${test.book} Reading Test ${test.id}`} />
+          <div className="reading-view-toggle" role="tablist" aria-label="Reading source view">
+            <button
+              type="button" role="tab" aria-selected={viewMode === 'paper'}
+              className={viewMode === 'paper' ? 'active' : ''}
+              onClick={() => setViewMode('paper')}
+            >
+              <ImageIcon size={15} /> Original paper
+            </button>
+            <button
+              type="button" role="tab" aria-selected={viewMode === 'text'}
+              className={viewMode === 'text' ? 'active' : ''}
+              onClick={() => setViewMode('text')}
+            >
+              <FileText size={15} /> Selectable text
+            </button>
+          </div>
+          {viewMode === 'text' && visiblePassages.length > 0 ? (
+            <div className="paper-text-pane" data-copy-source="passage">
+              <div className="paper-text-note">
+                <Copy size={15} />
+                <span>
+                  Select a word or phrase, then tap <strong>Copy</strong> and tap an answer box to paste — or drag the selection into a blank.
+                  {' '}The original page images remain the authoritative paper.
+                </span>
+              </div>
+              {visiblePassages.map((passage, idx) => (
+                <article className="paper-text-passage" key={idx}>
+                  <h2>Reading Passage {firstPassageNo + idx}</h2>
+                  {passage.blocks.map((block, bi) => (
+                    <p key={bi} className={block.label ? 'has-label' : ''}>
+                      {block.label && <span className="para-label">{block.label}</span>}
+                      {block.text}
+                    </p>
+                  ))}
+                </article>
+              ))}
+            </div>
+          ) : (
+            <PaperViewer pages={test.reading.pageFiles} pageIndex={pageIndex} setPageIndex={setPageIndex} onZoom={setZoomPage} label={`Cambridge ${test.book} Reading Test ${test.id}`} />
+          )}
         </section>
         <aside className={`paper-right ${mobilePane !== 'answers' ? 'mobile-hidden' : ''}`}>
           <AnswerSheet
@@ -622,6 +670,7 @@ function PaperReadingExam({ book, testId, test, mockId, practicePart }) {
         </div>
         {unanswered > 0 && <p className="modal-warn">You still have {unanswered} unanswered question{unanswered === 1 ? '' : 's'}. Unanswered questions score zero.</p>}
       </Modal>
+      <ReadingCopyLayer />
     </div>
   );
 }

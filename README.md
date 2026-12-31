@@ -150,6 +150,10 @@ node scripts/build-ota.mjs
   - Listening **part practice** follows the same rule at the end of its single recording: answers lock, a 2-minute review countdown runs (with **Submit practice now**), and the part submits automatically at zero. The review clock is saved, so leaving and resuming returns to the review period.
   - If a tab is refreshed or audio is blocked, the paper and audio position are saved and can be resumed.
 - **Reading** — 60-minute countdown, 3 passages and 40 questions per test, question palette, free movement between passages, auto-save, submission confirmation and automatic submission at zero.
+  - **Copy / paste / drag-drop from the passage (all books):**
+    - **Cambridge 19:** select any words in the passage → a floating **Copy** button appears; the copied text is put on the in-app clipboard (and the system clipboard when allowed). Tap an answer blank and press **Paste → Qn** (one tap, works on tablet touch) or use normal long-press/Ctrl+V paste. On desktop, a selected word can also be dragged straight onto a gap-fill blank.
+    - **Cambridge 20 & 21 (paper mode):** switch the left pane from **Original paper** to **Selectable text** (text extracted from the supplied PDFs, stored in `src/data/paperReadingText.js`) and use the same Copy → Paste pill or drag-drop flow. The original page images remain the authoritative paper; the Cambridge 21 text layer is OCR-based, so occasional source typos can remain.
+    - Copied text is trimmed and cleaned of wrapping quotes and trailing sentence punctuation before insertion (e.g. selecting `tournaments.` inserts `tournaments`). The in-app clipboard survives leaving/resuming the exam in the same session; the Paste pill appears whenever a gap-answer input is focused, including the note/table inputs on the C19 side.
 - **Writing** — 60-minute countdown, Task 1 and Task 2, live word counts, chart enlargement, auto-save, and an estimated practice band with criterion-by-criterion feedback.
 - **Speaking** — Parts 1–3 with realistic timers, a 1-minute Part 2 preparation phase that automatically starts the 2-minute long turn, optional microphone recording (kept in the tab only), and a four-criterion self-assessment rubric.
 
@@ -262,6 +266,7 @@ src/
     speaking.js    4 tests × 3 parts, all prompts
     answers.js     official Cambridge 19 Listening & Reading answer keys
     paperBooks.js  Cambridge 20 & 21 page ranges, official keys, writing/speaking data
+    paperReadingText.js  selectable reading-passage text extracted from the Cambridge 20 & 21 PDFs
     tests.js       book registry + Cambridge 19 structured tests
   lib/
     scoring.js     normalisation, alternatives, multi-letter scoring
@@ -273,6 +278,7 @@ src/
     ota.js         self-hosted live-update client (manifest, checksum, next-launch apply)
     nativeBack.js  Android back button → close overlay / in-app history / minimize at root
     backHandlers.js  overlay close-handler stack used by Modal and nativeBack
+    readingCopy.js in-app clipboard, answer cleaning, paste insertion, drag/drop helpers
     hooks.js       deadline countdown + tick hook
   context/         BookContext (selected Cambridge number)
   components/      exam intro, top bar, book switcher, progress tracker, question renderer, band ring, modal, update notice

@@ -5,6 +5,7 @@ import ExamIntro from '../components/ExamIntro.jsx';
 import ExamTopBar from '../components/ExamTopBar.jsx';
 import Modal from '../components/Modal.jsx';
 import QuestionGroup from '../components/QuestionGroup.jsx';
+import ReadingCopyLayer from '../components/ReadingCopyLayer.jsx';
 import { countAnsweredInGroups, isAnswered, scoreObjective, getPartBreakdown } from '../lib/scoring.js';
 import { partBandEquivalent, rawToBand, readinessLabel } from '../lib/band.js';
 import { clearSession, loadSession, makeId, recordMockAttempt, saveAttempt, saveSession } from '../lib/storage.js';
@@ -142,11 +143,13 @@ export default function ReadingExam({ testId, test, mockId, practicePassage = nu
           'The 20-minute clock starts as soon as you begin and cannot be paused.',
           'Submit before the clock reaches zero; the passage is marked automatically when time runs out.',
           `All ${totalQuestions} questions carry one mark. Spelling and grammar must be correct for gap-fill answers.`,
+          'Select a word in the passage and tap Copy (then tap an answer box and press Paste) — or drag the selection into a blank.',
           'Your score is shown out of ' + totalQuestions + ', with an estimated 40-question band equivalent.',
         ] : [
           'The 60-minute clock starts as soon as you begin and cannot be paused.',
           'There is no extra transfer time — submit before the clock reaches zero.',
           'All questions carry one mark. Spelling and grammar must be correct for gap-fill answers.',
+          'You can copy words from the passage or drag a selection into a gap-fill blank.',
           'When time runs out, your answers are submitted automatically.',
         ]}
         onStart={start}
@@ -257,7 +260,7 @@ export default function ReadingExam({ testId, test, mockId, practicePassage = nu
           <div className="palette-tip"><Flag size={13} /> You can change any answer until you submit.</div>
         </aside>
 
-        <article className={`passage-pane ${mobilePane !== 'passage' ? 'mobile-hidden' : ''}`} ref={passageRef}>
+        <article className={`passage-pane ${mobilePane !== 'passage' ? 'mobile-hidden' : ''}`} ref={passageRef} data-copy-source="passage">
           <div className="passage-head">
             <div className="passage-kicker">{passage.label}</div>
             <h1>{passage.title}</h1>
@@ -333,6 +336,7 @@ export default function ReadingExam({ testId, test, mockId, practicePassage = nu
         </div>
         {unanswered > 0 && <p className="modal-warn">You still have {unanswered} unanswered question{unanswered === 1 ? '' : 's'}. Unanswered questions score zero.</p>}
       </Modal>
+      <ReadingCopyLayer />
     </div>
   );
 }

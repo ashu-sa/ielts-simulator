@@ -34,7 +34,7 @@ const C21_META = [
   { id: 1, theme: 'Art, silence & sugar', blurb: 'The Davies sisters, why we need silence and a global history of sugar.', topics: ['The Davies Sisters', 'Why we need silence', 'The World of Sugar'], accent: '#d7f06a' },
   { id: 2, theme: 'Dreams, heritage & AI', blurb: 'Do animals dream, the kingdom of Mapungubwe and the promises and risks of AI.', topics: ['Do animals dream?', 'Mapungubwe', 'Artificial Intelligence'], accent: '#ffb36b' },
   { id: 3, theme: 'Conservation, cities & history', blurb: 'Saving the saiga antelope, getting around a fast-growing city and rethinking the past.', topics: ['Saving the saiga', 'Urban transport', 'Rethinking the Past'], accent: '#87d8ff' },
-  { id: 4, theme: 'Language, learning & craft', blurb: 'English-medium education, multilingualism in India and the art of globemaking.', topics: ['English-medium education', 'Multilingualism in India', 'The Globemakers'], accent: '#e7a7ff' },
+  { id: 4, theme: 'Water, language & craft', blurb: 'Water hyacinth in Kenya, multilingualism in India and the art of globemaking.', topics: ['Water hyacinth in Kenya', 'Multilingualism in India', 'The Globemakers'], accent: '#e7a7ff' },
 ];
 
 // ---------------- Official answer keys: Cambridge 20 ----------------
