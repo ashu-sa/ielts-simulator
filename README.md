@@ -147,6 +147,7 @@ node scripts/build-ota.mjs
   - The clock starts when the recording first begins and runs on an absolute deadline.
   - Answers for each part lock the moment its recording ends; the next part begins automatically.
   - After Part 4 there is a 2-minute locked review period, then the test submits itself.
+  - Listening **part practice** follows the same rule at the end of its single recording: answers lock, a 2-minute review countdown runs (with **Submit practice now**), and the part submits automatically at zero. The review clock is saved, so leaving and resuming returns to the review period.
   - If a tab is refreshed or audio is blocked, the paper and audio position are saved and can be resumed.
 - **Reading** — 60-minute countdown, 3 passages and 40 questions per test, question palette, free movement between passages, auto-save, submission confirmation and automatic submission at zero.
 - **Writing** — 60-minute countdown, Task 1 and Task 2, live word counts, chart enlargement, auto-save, and an estimated practice band with criterion-by-criterion feedback.
@@ -158,7 +159,7 @@ node scripts/build-ota.mjs
 - **Custom mock builder** — choose a test and any combination of the four sections (for example Listening + Reading, Writing + Speaking, or Reading only). Selected sections run back-to-back, each unlocks the next, and the final report combines just the selected sections into an overall band.
 - **Full mock** — all four sections from the Dashboard, Practice Tests page or a test page.
 - **Individual part practice** — every sub-part of every test, with an instant score:
-  - Listening **Part 1–4** (10 questions, one recording played once, answers lock at the end, score shown immediately).
+  - Listening **Part 1–4** (10 questions, one recording played once; answers lock when it ends, then a 2-minute review runs before automatic submission — or press **Submit practice now**).
   - Reading **Passage 1–3** (13/13/14 questions, 20-minute timer, submit or auto-submit).
   - Writing **Task 1** (20 min) or **Task 2** (40 min) on its own, with an estimated task band.
   - Speaking **Part 1 / 2 / 3** on its own, with part timers and self-assessment.

@@ -227,7 +227,7 @@ export default function PartMocksPage() {
         <div className="panel-head parts-hub-head">
           <div>
             <div className="eyebrow"><Layers3 size={14} /> Individual parts</div>
-            <h2>Practise one part, get a score instantly</h2>
+            <h2>Practise one part, get a band score</h2>
           </div>
           <span className="muted-note">Listening Part 1–4 · Reading Passage 1–3 · Writing Task 1–2 · Speaking Part 1–3</span>
         </div>
@@ -281,7 +281,7 @@ export default function PartMocksPage() {
         </div>
 
         <div className="parts-hub-note">
-          <span><strong>Listening parts:</strong> the recording plays once, answers lock when it ends, and the score appears immediately.</span>
+          <span><strong>Listening parts:</strong> the recording plays once, answers lock when it ends, then a 2-minute review runs before the score is shown automatically (or press Submit now).</span>
           <span><strong>Reading passages:</strong> 20-minute timer and instant marking against the official key.</span>
           {availableSkills.includes('writing') && <span><strong>Writing tasks:</strong> Task 1 runs for 20 minutes, Task 2 for 40, with an estimated task band.</span>}
           {availableSkills.includes('speaking') && <span><strong>Speaking parts:</strong> practise one part with timers, then self-rate the four criteria.</span>}

@@ -20,14 +20,14 @@ export default function ListeningExam({ testId, test, mockId, practicePart = nul
   const parts = test.listening.parts;
   const durations = test.listening.durations;
   const partStart = isPart ? Number(practicePart) - 1 : 0;
-  const reviewSec = isPart ? 0 : test.listening.reviewSec;
-  const initialEstimate = isPart ? durations[partStart] : test.listening.durationSec;
+  const reviewSec = Number(test.listening.reviewSec) || 120;
+  const initialEstimate = isPart ? durations[partStart] + reviewSec : test.listening.durationSec;
 
-  const [phase, setPhase] = useState(saved?.phase === 'review' && !isPart ? 'review' : 'intro');
+  const [phase, setPhase] = useState(saved?.phase === 'review' ? 'review' : 'intro');
   const [partIndex, setPartIndex] = useState(saved?.partIndex ?? 0);
   const [answers, setAnswers] = useState(saved?.answers ?? {});
-  const [deadline, setDeadline] = useState(saved?.phase === 'review' && !isPart ? saved.deadline : null);
-  const [audioState, setAudioState] = useState(saved ? (saved.phase === 'review' && !isPart ? 'ended' : 'blocked') : 'idle');
+  const [deadline, setDeadline] = useState(saved?.phase === 'review' ? saved.deadline : null);
+  const [audioState, setAudioState] = useState(saved ? (saved.phase === 'review' ? 'ended' : 'blocked') : 'idle');
   const [estimatedLeft, setEstimatedLeft] = useState(saved?.estimatedLeft ?? initialEstimate);
   const [audioCurrent, setAudioCurrent] = useState(saved && saved.phase !== 'review' ? Number(saved.offset) || 0 : 0);
 
@@ -239,20 +239,15 @@ export default function ListeningExam({ testId, test, mockId, practicePart = nul
     if (endedGuardRef.current) return;
     endedGuardRef.current = true;
     const idx = partIndexRef.current;
-    if (isPart) {
-      // Single-part practice: the recording is the finish line, so lock and
-      // show the score straight away.
-      setAudioState('ended');
-      finalize(false);
-      return;
-    }
-    if (idx >= parts.length - 1) {
+    if (isPart || idx >= parts.length - 1) {
+      // Final recording of a full test, or the single recording of a part
+      // practice: lock the answers and run the review period before marking.
       const dl = Date.now() + reviewSec * 1000;
       setPhase('review');
       phaseRef.current = 'review';
       setAudioState('ended');
       setDeadline(dl);
-      saveSession(book, testId, sessionName, { phase: 'review', answers: answersRef.current, deadline: dl });
+      saveSession(book, testId, sessionName, { phase: 'review', partIndex: idx, answers: answersRef.current, deadline: dl });
       return;
     }
     // Lock this part and roll straight into the next recording.
@@ -310,6 +305,7 @@ export default function ListeningExam({ testId, test, mockId, practicePart = nul
     : Array.from({ length: 40 }, (_, i) => i + 1);
   const allPartsGroups = parts.flatMap((p) => p.groups);
   const partMinutes = Math.round(durations[partStart] / 60);
+  const reviewMinutes = Math.max(1, Math.round(reviewSec / 60));
 
   // Keep the <audio> element mounted at the same tree position through the
   // intro → exam transition, so the play() call made from the click keeps
@@ -335,16 +331,16 @@ export default function ListeningExam({ testId, test, mockId, practicePart = nul
           eyebrow={isPart ? `Listening Part ${practicePart} practice · Test ${testId}` : `Listening · Test ${testId}`}
           title={isPart ? `Listening Part ${practicePart}. Just ten questions.` : 'One recording. One chance. Forty answers.'}
           intro={isPart
-            ? `You will hear the Part ${practicePart} recording once, then this 10-question practice set is marked immediately against the official answer key. You can pause and resume, but not skip back or forward.`
+            ? `You will hear the Part ${practicePart} recording once. When it ends your answers lock and a ${reviewMinutes}-minute review period runs before this 10-question practice set is marked against the official answer key. You can pause and resume, but not skip back or forward.`
             : 'You will hear four recordings once each. You can pause and resume the audio, but you cannot skip back or forward, and each part locks the moment its recording ends.'}
-          duration={isPart ? `About ${partMinutes} minutes · 10 questions` : 'About 32 minutes, including 2-minute review'}
+          duration={isPart ? `About ${partMinutes} min recording + ${reviewMinutes}-min review · 10 questions` : 'About 32 minutes, including 2-minute review'}
           icon={Headphones}
           tone="forest"
           rules={isPart ? [
             `One recording: Part ${practicePart}. It plays once — you can pause and resume, but you cannot skip back or forward.`,
             'The countdown keeps running even while the audio is paused.',
-            'Answers lock as soon as the recording ends, and your score appears immediately.',
-            'Your score is marked instantly and a full 40-question band equivalent is estimated from this part.',
+            `Answers lock when the recording ends, then a ${reviewMinutes}-minute review period runs. The practice submits automatically at zero, or you can press Submit now.`,
+            'Your score is marked against the official key and a full 40-question band equivalent is estimated from this part.',
             'Your paper and audio position are saved, so you can leave and resume later.',
           ] : [
             'Four parts, 40 questions. Each recording plays once — you can pause and resume, but you cannot skip back or forward.',
@@ -383,7 +379,7 @@ export default function ListeningExam({ testId, test, mockId, practicePart = nul
                   <small>10 questions · single recording</small>
                 </div>
               </div>
-              <div className="palette-tip" style={{ marginTop: 12 }}><Lock size={13} /> Score appears as soon as this recording ends.</div>
+              <div className="palette-tip" style={{ marginTop: 12 }}><Lock size={13} /> Answers lock when the recording ends; a {reviewMinutes}-minute review then runs.</div>
             </>
           ) : (
             <>
@@ -441,15 +437,17 @@ export default function ListeningExam({ testId, test, mockId, practicePart = nul
             <div className="review-card">
               <div className="review-icon"><Headphones size={28} /></div>
               <div>
-                <div className="eyebrow">Recordings complete</div>
+                <div className="eyebrow">{isPart ? 'Recording complete' : 'Recordings complete'}</div>
                 <h2>Review period</h2>
-                <p>All four recordings have ended, so your answers are now locked. The final <strong>2-minute</strong> review clock is running; the test will submit automatically when it reaches zero.</p>
+                <p>{isPart
+                  ? <>The Part {practicePart} recording has ended, so your answers are now locked. The final <strong>{reviewMinutes}-minute</strong> review clock is running; this practice will submit automatically when it reaches zero.</>
+                  : <>All four recordings have ended, so your answers are now locked. The final <strong>{reviewMinutes}-minute</strong> review clock is running; the test will submit automatically when it reaches zero.</>}</p>
                 <div className="review-stats">
                   <div><strong>{answeredCount}</strong><span>answered</span></div>
-                  <div><strong>{40 - answeredCount}</strong><span>left blank</span></div>
+                  <div><strong>{totalQuestions - answeredCount}</strong><span>left blank</span></div>
                   <div><strong>{formatClockSafe(secondsLeft)}</strong><span>review time left</span></div>
                 </div>
-                <button type="button" className="btn btn-accent" onClick={() => finalize(false)}>Submit now</button>
+                <button type="button" className="btn btn-accent" onClick={() => finalize(false)}>{isPart ? 'Submit practice now' : 'Submit now'}</button>
               </div>
             </div>
           ) : (
@@ -552,7 +550,7 @@ export default function ListeningExam({ testId, test, mockId, practicePart = nul
                 ))}
                 <div className="listening-end-note">
                   <ShieldAlert size={15} /> {isPart
-                    ? `Answers lock automatically when the Part ${practicePart} recording ends — your score is then shown instantly.`
+                    ? `Answers lock automatically when the Part ${practicePart} recording ends — a ${reviewMinutes}-minute review follows, then your score is shown.`
                     : `Answers for Part ${currentAudioNo} lock automatically when this recording ends.`}
                 </div>
               </div>

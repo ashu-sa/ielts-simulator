@@ -161,15 +161,15 @@ function PaperListeningExam({ book, testId, test, mockId, practicePart }) {
   const durations = test.listening.durations;
   const partStart = isPart ? Number(practicePart) - 1 : 0;
   const totalParts = isPart ? 1 : (parts ? parts.length : 4);
-  const reviewSec = isPart ? 0 : test.listening.reviewSec;
-  const initialEstimate = isPart ? durations[partStart] : test.listening.durationSec;
+  const reviewSec = Number(test.listening.reviewSec) || 120;
+  const initialEstimate = isPart ? durations[partStart] + reviewSec : test.listening.durationSec;
   const [pageIndex, setPageIndex] = useState(0);
   const [zoomPage, setZoomPage] = useState(null);
-  const [phase, setPhase] = useState(saved?.phase === 'review' && !isPart ? 'review' : 'intro');
+  const [phase, setPhase] = useState(saved?.phase === 'review' ? 'review' : 'intro');
   const [partIndex, setPartIndex] = useState(saved?.partIndex ?? 0);
   const [answers, setAnswers] = useState(saved?.answers ?? {});
-  const [deadline, setDeadline] = useState(saved?.phase === 'review' && !isPart ? saved.deadline : null);
-  const [audioState, setAudioState] = useState(saved ? (saved.phase === 'review' && !isPart ? 'ended' : 'blocked') : 'idle');
+  const [deadline, setDeadline] = useState(saved?.phase === 'review' ? saved.deadline : null);
+  const [audioState, setAudioState] = useState(saved ? (saved.phase === 'review' ? 'ended' : 'blocked') : 'idle');
   const [estimatedLeft, setEstimatedLeft] = useState(saved?.estimatedLeft ?? initialEstimate);
   const [audioCurrent, setAudioCurrent] = useState(saved && saved.phase !== 'review' ? Number(saved.offset) || 0 : 0);
   const audioRef = useRef(null);
@@ -334,18 +334,15 @@ function PaperListeningExam({ book, testId, test, mockId, practicePart }) {
     if (endedGuardRef.current) return;
     endedGuardRef.current = true;
     const idx = partIndexRef.current;
-    if (isPart) {
-      setAudioState('ended');
-      finalize(false);
-      return;
-    }
-    if (idx >= totalParts - 1) {
+    if (isPart || idx >= totalParts - 1) {
+      // Final recording of a full paper, or the single recording of a part
+      // practice: lock the answers and run the review period before marking.
       const dl = Date.now() + reviewSec * 1000;
       setPhase('review');
       phaseRef.current = 'review';
       setAudioState('ended');
       setDeadline(dl);
-      saveSession(book, testId, sessionName, { phase: 'review', answers: answersRef.current, deadline: dl });
+      saveSession(book, testId, sessionName, { phase: 'review', partIndex: idx, answers: answersRef.current, deadline: dl });
       return;
     }
     setAudioState('transitioning');
@@ -380,6 +377,7 @@ function PaperListeningExam({ book, testId, test, mockId, practicePart }) {
   const activeFrom = (activePartNo - 1) * 10 + 1;
   const activeTo = activePartNo * 10;
   const partMinutes = Math.round(durations[partStart] / 60);
+  const reviewMinutes = Math.max(1, Math.round(reviewSec / 60));
 
   return (
     <div className={phase === 'intro' ? 'listening-entry' : 'exam-shell paper-exam paper-listening'}>
@@ -390,14 +388,14 @@ function PaperListeningExam({ book, testId, test, mockId, practicePart }) {
             eyebrow={`${test.book ? `Cambridge ${test.book}` : 'Cambridge'} · Listening${isPart ? ` Part ${practicePart}` : ''} · Test ${test.id}`}
             title={isPart ? `Listening Part ${practicePart}.` : 'Listening — original paper, on-screen answer sheet.'}
             intro={isPart
-              ? `The original Cambridge paper pages for Part ${practicePart} are on screen while you answer its 10 questions. The recording plays once; you can pause and resume, but not skip backwards or forwards.`
+              ? `The original Cambridge paper pages for Part ${practicePart} are on screen while you answer its 10 questions. The recording plays once; you can pause and resume, but not skip backwards or forwards. When it ends your answers lock and a ${reviewMinutes}-minute review period runs before marking.`
               : 'Read the original question pages on the left and type your answers into the answer sheet. Each recording plays once; you can pause and resume, but the exam clock keeps running.'}
-            duration={isPart ? `About ${partMinutes} minutes · 10 questions` : 'About 30–35 minutes + 2-minute review'}
+            duration={isPart ? `About ${partMinutes} min recording + ${reviewMinutes}-min review · 10 questions` : 'About 30–35 minutes + 2-minute review'}
             icon={Headphones} tone="forest"
             rules={isPart ? [
               `One recording: Part ${practicePart}. It plays once — play/pause is allowed, skipping back or forward is not.`,
               'The countdown keeps running while the audio is paused.',
-              'You can only answer this part’s 10 questions; answers lock when the recording ends and your score appears immediately.',
+              `You can only answer this part’s 10 questions; answers lock when the recording ends, then a ${reviewMinutes}-minute review period runs and the practice submits automatically at zero (or press Submit now).`,
               'The score is exact for this part, with a 40-question band equivalent.',
             ] : [
               'Four recordings play once each. Play/pause is allowed, but there are no back or forward controls and the countdown never stops.',
@@ -414,7 +412,7 @@ function PaperListeningExam({ book, testId, test, mockId, practicePart }) {
       <ExamTopBar
         section={isPart ? `Listening Part ${practicePart}` : 'Listening'} testId={testId} secondsLeft={displaySeconds}
         answered={answeredCount} total={totalQuestions}
-        onSubmit={phase === 'review' ? () => finalize(false) : undefined} submitLabel="Submit Listening"
+        onSubmit={phase === 'review' ? () => finalize(false) : undefined} submitLabel={isPart ? 'Submit practice' : 'Submit Listening'}
         timerHint={phase === 'review' ? 'review · answers locked' : 'time remaining'} warnAt={phase === 'review' ? 120 : 300}
       />
       <div className="paper-workspace">
@@ -446,10 +444,12 @@ function PaperListeningExam({ book, testId, test, mockId, practicePart }) {
             <div className="review-card paper-review-card">
               <div className="review-icon"><Headphones size={28} /></div>
               <div>
-                <div className="eyebrow">Recordings complete</div>
+                <div className="eyebrow">{isPart ? 'Recording complete' : 'Recordings complete'}</div>
                 <h2>Review period</h2>
-                <p>All four recordings have ended, so your answers are locked. The final 2-minute review clock is running; the paper will submit automatically at zero.</p>
-                <button type="button" className="btn btn-accent" onClick={() => finalize(false)}>Submit now</button>
+                <p>{isPart
+                  ? `The Part ${practicePart} recording has ended, so your answers are locked. The final ${reviewMinutes}-minute review clock is running; this practice will submit automatically at zero.`
+                  : `All four recordings have ended, so your answers are locked. The final ${reviewMinutes}-minute review clock is running; the paper will submit automatically at zero.`}</p>
+                <button type="button" className="btn btn-accent" onClick={() => finalize(false)}>{isPart ? 'Submit practice now' : 'Submit now'}</button>
               </div>
             </div>
           )}
