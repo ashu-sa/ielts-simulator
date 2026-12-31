@@ -246,6 +246,15 @@ Nothing you start is thrown away when you begin something else.
 - **No cross-contamination**: a mock-scoped section session is keyed to that mock (`reading@mock_x`), so it never collides with standalone single-section practice or another mock of the same test.
 - **Discard** buttons are available for in-progress items. Discarding a mock removes its unfinished state only; attempts already submitted stay in Results. Completed mock reports can be removed from the tracker without deleting attempt history.
 
+### Deleting results
+
+- **Delete one result:** use the trash button on each row in **Results**, the **Delete result** button on any result page (structured, paper, part or mock-linked), or **Delete mock results** on a completed mock report. Every delete asks for confirmation first.
+- **Delete all results for the selected Cambridge book:** **Delete all** next to the Results filters. This removes all completed attempts and mock records for that book only.
+- **What updates automatically:** best bands, the personal-best ring, test-page chips, part-practice bests, the dashboard tracker and mock reports are all derived from stored attempts, so they refresh immediately after a deletion.
+- **Mock-linked results:** deleting one section result from a mock removes that section from the mock and makes it the next section to continue/retake; deleting all of a mock's sections (or using **Delete mock results**) removes the mock record and its mock-scoped in-progress sessions too.
+- **Book isolation:** results and mocks from the other Cambridge books are never touched.
+- **In-progress drafts:** single practice sessions that have not been submitted yet are kept when results are deleted (including **Delete all**). Discard them individually from the tracker for a completely fresh start.
+
 Everything is stored in the browser's `localStorage`:
 
 - `ielts19.book.v1` — currently selected Cambridge book (19, 20 or 21).

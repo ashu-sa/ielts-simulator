@@ -1802,3 +1802,33 @@ ul { margin: 0; padding: 0; }
   .rpp-text { max-width: 120px; }
   .reading-copy-notice { top: 126px; }
 }
+
+/* ============================================================
+   Delete results
+   ============================================================ */
+.btn-danger { background: #b5463a; color: #fff; border-color: #b5463a; box-shadow: 0 6px 18px rgba(181, 70, 58, .2); }
+.btn-danger:hover { background: #a13a2f; border-color: #a13a2f; }
+
+.results-clear-all { display: inline-flex; align-items: center; gap: 5px; border: 1px solid #efc9c3; background: #fff6f4; color: #a84338; border-radius: 99px; padding: 6px 11px; font-family: var(--ui); font-size: 11px; font-weight: 750; cursor: pointer; margin-left: 6px; transition: background .15s, border-color .15s; }
+.results-clear-all:hover { background: #fdecea; border-color: #dfa9a1; }
+
+.attempt-row-wrap { display: flex; align-items: center; gap: 4px; border-top: 1px solid var(--line); }
+.attempt-row-wrap .attempt-row { flex: 1; min-width: 0; border-top: 0; }
+.attempt-row-wrap:hover .attempt-delete-btn { color: #a86a61; }
+.attempt-delete-btn { width: 36px; height: 36px; border-radius: 10px; border: 1px solid transparent; background: transparent; color: #a6b0a9; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex: none; transition: background .15s, color .15s, border-color .15s; }
+.attempt-delete-btn:hover, .attempt-delete-btn:focus-visible { background: #fdecea; color: #b5463a; border-color: #f1cfc9; outline: none; }
+.attempt-delete-btn:focus-visible { box-shadow: 0 0 0 3px rgba(181, 70, 58, .16); }
+
+.result-topline-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.result-delete-btn { display: inline-flex; align-items: center; gap: 6px; border: 1px solid #ecc9c2; background: #fff7f5; color: #a84338; border-radius: 99px; padding: 7px 12px; font-family: var(--ui); font-size: 11.5px; font-weight: 750; cursor: pointer; transition: background .15s, border-color .15s; white-space: nowrap; }
+.result-delete-btn:hover { background: #fdecea; border-color: #dfa9a1; }
+
+.delete-result-summary { display: flex; flex-direction: column; gap: 4px; background: #f6f3ec; border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+.delete-result-summary strong { font-size: 13px; font-weight: 800; }
+.delete-result-summary strong small { display: block; font-weight: 550; font-size: 11px; color: var(--muted); margin-top: 2px; }
+.delete-result-summary span { font-size: 11.5px; color: var(--muted); font-weight: 650; }
+
+@media (max-width: 640px) {
+  .attempt-delete-btn { width: 34px; height: 34px; }
+  .results-clear-all { margin-left: 0; }
+}

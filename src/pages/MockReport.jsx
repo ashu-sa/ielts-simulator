@@ -1,15 +1,18 @@
-import React, { useMemo } from 'react';
-import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, BookOpen, CheckCircle2, Clock3, Headphones, Mic, PenLine, Sparkles } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { ArrowLeft, ArrowRight, BookOpen, CheckCircle2, Clock3, Headphones, Mic, PenLine, Sparkles, Trash2, TriangleAlert } from 'lucide-react';
 import BandRing from '../components/BandRing.jsx';
+import Modal from '../components/Modal.jsx';
 import { SectionIcon } from '../components/Icons.jsx';
 import { SECTION_META, SECTION_ORDER, getTestByBook } from '../data/tests.js';
-import { getAttempt, getMockById } from '../lib/storage.js';
+import { deleteAttempt, getAttempt, getMockById, removeMock } from '../lib/storage.js';
 import { bandColor, formatDate } from '../lib/format.js';
 import { getBandDescriptor, overallBand } from '../lib/band.js';
 
 export default function MockReport() {
   const { mockId } = useParams();
+  const navigate = useNavigate();
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const mock = useMemo(() => getMockById(mockId), [mockId]);
   const test = mock ? getTestByBook(mock.book || 19, mock.testId) : null;
   const sections = useMemo(() => {
@@ -40,6 +43,13 @@ export default function MockReport() {
 
   const completeCount = sections.filter((s) => attempts[s]).length;
   const complete = completeCount === sections.length && mock.next === 'complete';
+  const handleDeleteMock = () => {
+    const ids = Object.values(mock.attempts || {}).filter(Boolean);
+    ids.forEach((id) => deleteAttempt(id));
+    removeMock(mock.mockId);
+    setDeleteOpen(false);
+    navigate('/results', { replace: true });
+  };
   const scores = {};
   for (const s of sections) if (attempts[s]) scores[s] = attempts[s].band;
   const overall = complete ? overallBand(scores) : null;
@@ -61,7 +71,10 @@ export default function MockReport() {
     <div className="mock-report-page">
       <div className="result-topline">
         <Link to="/results" className="back-link"><ArrowLeft size={15} /> All results</Link>
-        <span className="result-section-chip"><Sparkles size={14} /> {isFull ? 'Full mock report' : 'Part mock report'} · Test {mock.testId}</span>
+        <div className="result-topline-actions">
+          <span className="result-section-chip"><Sparkles size={14} /> {isFull ? 'Full mock report' : 'Part mock report'} · Test {mock.testId}</span>
+          <button type="button" className="result-delete-btn" onClick={() => setDeleteOpen(true)}><Trash2 size={14} /> Delete mock results</button>
+        </div>
       </div>
 
       <section className="mock-hero">
@@ -155,6 +168,21 @@ export default function MockReport() {
           <Link to="/resources" className="btn btn-outline btn-sm">Band tables &amp; study resources <ArrowRight size={15} /></Link>
         </section>
       </div>
+
+      <Modal
+        open={deleteOpen}
+        title="Delete this mock’s results?"
+        onClose={() => setDeleteOpen(false)}
+        footer={(
+          <>
+            <button type="button" className="btn btn-outline" onClick={() => setDeleteOpen(false)}>Cancel</button>
+            <button type="button" className="btn btn-danger" onClick={handleDeleteMock}><Trash2 size={15} /> Delete mock results</button>
+          </>
+        )}
+      >
+        <p className="modal-lead">This permanently deletes all {sections.length} section result{sections.length === 1 ? '' : 's'} in this mock report and removes the mock from the progress tracker. Best bands update accordingly.</p>
+        <p className="modal-warn"><TriangleAlert size={15} /> This cannot be undone. Your other results and Cambridge books are not affected.</p>
+      </Modal>
     </div>
   );
 }

@@ -343,3 +343,80 @@ export function clearMock() {
 export function removeMock(mockId) {
   writeMocks(getMocks().filter((m) => m.mockId !== mockId));
 }
+
+// ---------- Deleting results ----------
+function removeMockScopedSessions(mockId) {
+  const suffix = `@${mockId}`;
+  try {
+    const keys = [];
+    for (let i = 0; i < localStorage.length; i += 1) {
+      const key = localStorage.key(i);
+      if (key && key.startsWith(SESSION_PREFIX) && key.endsWith(suffix)) keys.push(key);
+    }
+    keys.forEach((key) => localStorage.removeItem(key));
+  } catch {
+    // ignore
+  }
+}
+
+// When attempts are deleted, remove their links from mock records. A mock with
+// no completed sections left is removed (along with its mock-scoped sessions);
+// otherwise its next section becomes the first missing one.
+function detachAttemptsFromMocks(removedIds) {
+  if (!removedIds || removedIds.size === 0) return;
+  const mocks = getMocks();
+  let changed = false;
+  const nextMocks = [];
+  for (const mock of mocks) {
+    const attempts = { ...(mock.attempts || {}) };
+    let touched = false;
+    for (const section of Object.keys(attempts)) {
+      if (removedIds.has(attempts[section])) {
+        delete attempts[section];
+        touched = true;
+      }
+    }
+    if (!touched) {
+      nextMocks.push(mock);
+      continue;
+    }
+    changed = true;
+    if (Object.keys(attempts).length === 0) {
+      removeMockScopedSessions(mock.mockId);
+      continue;
+    }
+    const nextSection = mock.sections.find((section) => !attempts[section]) || 'complete';
+    nextMocks.push({ ...mock, attempts, next: nextSection, updatedAt: new Date().toISOString() });
+  }
+  if (changed) writeMocks(nextMocks);
+}
+
+// Delete one completed attempt. Best bands, test-page chips, the progress
+// tracker and any linked mock all update automatically (they are derived from
+// the stored attempts/mocks). Returns true when the result existed.
+export function deleteAttempt(id) {
+  if (!id) return false;
+  const list = getAttempts();
+  if (!list.some((a) => a.id === id)) return false;
+  writeJson(ATTEMPTS_KEY, list.filter((a) => a.id !== id));
+  detachAttemptsFromMocks(new Set([id]));
+  return true;
+}
+
+// Delete every completed attempt for one Cambridge book, along with that
+// book's mock records and mock-scoped sessions. Standalone in-progress sessions
+// (not yet results) are kept, and other Cambridge books are untouched.
+export function deleteAllAttemptsForBook(book) {
+  const target = Number(book) || DEFAULT_BOOK;
+  const list = getAttempts();
+  const keep = list.filter((a) => attemptBook(a) !== target);
+  const removedAttempts = list.length - keep.length;
+  writeJson(ATTEMPTS_KEY, keep);
+  const mocks = getMocks();
+  const removedMocks = mocks.filter((m) => m.book === target);
+  if (removedMocks.length) {
+    writeMocks(mocks.filter((m) => m.book !== target));
+    removedMocks.forEach((m) => removeMockScopedSessions(m.mockId));
+  }
+  return { attempts: removedAttempts, mocks: removedMocks.length };
+}

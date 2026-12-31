@@ -2,11 +2,12 @@ import React, { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft, ArrowRight, BookOpen, Check, CheckCircle2, ChevronDown, CircleAlert, Clock3,
-  Headphones, Mic, PenLine, RefreshCw, Sparkles, Target, XCircle,
+  Headphones, Mic, PenLine, RefreshCw, Sparkles, Target, Trash2, TriangleAlert, XCircle,
 } from 'lucide-react';
 import BandRing from '../components/BandRing.jsx';
+import Modal from '../components/Modal.jsx';
 import { getTestByBook } from '../data/tests.js';
-import { getAttempt, getMockById } from '../lib/storage.js';
+import { deleteAttempt, getAttempt, getMockById } from '../lib/storage.js';
 import { bandColor, formatDateTime, formatMinutes } from '../lib/format.js';
 import { getBandDescriptor, overallBand } from '../lib/band.js';
 import { SECTION_META, SECTION_ORDER } from '../data/tests.js';
@@ -333,8 +334,10 @@ function SpeakingResult({ attempt }) {
 
 export default function ResultPage() {
   const { attemptId } = useParams();
+  const navigate = useNavigate();
   const attempt = useMemo(() => getAttempt(attemptId), [attemptId]);
   const test = attempt ? getTestByBook(attempt.book || 19, attempt.testId) : null;
+  const [deleteOpen, setDeleteOpen] = useState(false);
   if (!attempt || !test) {
     return (
       <div className="empty-state">
@@ -345,11 +348,41 @@ export default function ResultPage() {
       </div>
     );
   }
+  const unitWord = attempt.section === 'writing' ? 'Task' : attempt.section === 'reading' ? 'Passage' : 'Part';
+  const handleDelete = () => {
+    deleteAttempt(attempt.id);
+    setDeleteOpen(false);
+    navigate('/results', { replace: true });
+  };
+  const deleteModal = (
+    <Modal
+      open={deleteOpen}
+      title="Delete this result?"
+      onClose={() => setDeleteOpen(false)}
+      footer={(
+        <>
+          <button type="button" className="btn btn-outline" onClick={() => setDeleteOpen(false)}>Cancel</button>
+          <button type="button" className="btn btn-danger" onClick={handleDelete}><Trash2 size={15} /> Delete result</button>
+        </>
+      )}
+    >
+      <p className="modal-lead">This permanently removes this attempt’s score, answers and review. Best bands, test pages and the progress tracker will update.</p>
+      <div className="delete-result-summary">
+        <strong>{SECTION_META[attempt.section].label} · Test {attempt.testId}{attempt.scope === 'part' && attempt.partNo ? ` · ${unitWord} ${attempt.partNo}` : ''}</strong>
+        <span>Band {Number(attempt.band).toFixed(1)} · {formatDateTime(attempt.date)}</span>
+      </div>
+      {attempt.mockId && (
+        <p className="modal-warn"><TriangleAlert size={15} /> This result belongs to a mock. Deleting it removes that section from the mock; if no sections remain, the mock record is removed too.</p>
+      )}
+    </Modal>
+  );
+
   if (attempt.paper || attempt.scope === 'part') {
     return (
       <div className="part-result-wrap">
         <MockBanner attempt={attempt} testId={attempt.testId} />
-        <PartResult attempt={attempt} test={test} />
+        <PartResult attempt={attempt} test={test} onDelete={() => setDeleteOpen(true)} />
+        {deleteModal}
       </div>
     );
   }
@@ -358,12 +391,16 @@ export default function ResultPage() {
     <div className="result-page">
       <div className="result-topline">
         <Link to="/results" className="back-link"><ArrowLeft size={15} /> All results</Link>
-        <span className="result-section-chip"><Icon size={14} /> {SECTION_META[attempt.section].label} · Test {attempt.testId}</span>
+        <div className="result-topline-actions">
+          <span className="result-section-chip"><Icon size={14} /> {SECTION_META[attempt.section].label} · Test {attempt.testId}</span>
+          <button type="button" className="result-delete-btn" onClick={() => setDeleteOpen(true)}><Trash2 size={14} /> Delete result</button>
+        </div>
       </div>
       <MockBanner attempt={attempt} testId={attempt.testId} />
       {attempt.section === 'listening' || attempt.section === 'reading' ? <ObjectiveResult attempt={attempt} test={test} /> : null}
       {attempt.section === 'writing' ? <WritingResult attempt={attempt} test={test} /> : null}
       {attempt.section === 'speaking' ? <SpeakingResult attempt={attempt} test={test} /> : null}
+      {deleteModal}
     </div>
   );
 }

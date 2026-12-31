@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import {
-  ArrowLeft, ArrowRight, Check, CheckCircle2, ChevronDown, CircleAlert, RefreshCw, Sparkles, Target, XCircle,
+  ArrowLeft, ArrowRight, Check, CheckCircle2, ChevronDown, CircleAlert, RefreshCw, Sparkles, Target, Trash2, XCircle,
 } from 'lucide-react';
 import BandRing from '../components/BandRing.jsx';
 import { SectionIcon } from '../components/Icons.jsx';
@@ -29,7 +29,7 @@ function CriterionBars({ criteria, labels }) {
 // Handles:
 //  - single part/passage/task/speaking-part practice results (scope: 'part')
 //  - full paper-mode section results for Cambridge 20 / 21 (paper: true)
-export default function PartResult({ attempt, test }) {
+export default function PartResult({ attempt, test, onDelete = null }) {
   const { section, partNo, testId } = attempt;
   const isPartPractice = attempt.scope === 'part' && Boolean(partNo);
   const unit = isPartPractice ? partUnitLabel(section, partNo) : '';
@@ -77,7 +77,12 @@ export default function PartResult({ attempt, test }) {
     <div className="part-result-page">
       <div className="result-topline">
         <Link to={`/test/${testId}`} className="back-link"><ArrowLeft size={15} /> Back to Test {testId}</Link>
-        <span className="result-section-chip"><Icon size={14} /> {label} · Test {testId} · Cambridge {attempt.book || 19}</span>
+        <div className="result-topline-actions">
+          <span className="result-section-chip"><Icon size={14} /> {label} · Test {testId} · Cambridge {attempt.book || 19}</span>
+          {onDelete && (
+            <button type="button" className="result-delete-btn" onClick={onDelete}><Trash2 size={14} /> Delete result</button>
+          )}
+        </div>
       </div>
 
       <section className="result-hero part-result-hero">
