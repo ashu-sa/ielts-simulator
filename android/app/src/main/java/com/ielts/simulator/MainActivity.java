@@ -30,7 +30,7 @@ public class MainActivity extends BridgeActivity {
     protected void load() {
         bridgeBuilder.setRouteProcessor(new RouteProcessor() {
             @Override
-            public ProcessedRoute process(String ignoredBasePath, String path) {
+            public ProcessedRoute process(String indexBasePath, String path) {
                 ProcessedRoute route = new ProcessedRoute();
                 Bridge currentBridge = getBridge();
                 String serverBase = currentBridge != null ? currentBridge.getServerBasePath() : null;
@@ -38,6 +38,18 @@ public class MainActivity extends BridgeActivity {
                     serverBase = Bridge.DEFAULT_WEB_ASSET_DIR;
                 }
                 boolean servingBundledAssets = Bridge.DEFAULT_WEB_ASSET_DIR.equals(serverBase);
+
+                // Capacitor's WebViewLocalServer calls the processor with a non-empty first
+                // argument only for the start page (/ or an extension-less html5 route). In that
+                // case the returned path is opened directly (no asset-dir prefix is added), so it
+                // must be the real asset or file path.
+                boolean directIndexRequest = indexBasePath != null && !indexBasePath.isEmpty();
+                if (directIndexRequest) {
+                    route.setAsset(servingBundledAssets);
+                    route.setIgnoreAssetPath(false);
+                    route.setPath(servingBundledAssets ? Bridge.DEFAULT_WEB_ASSET_DIR + path : serverBase + path);
+                    return route;
+                }
 
                 if (path != null && path.startsWith(BUNDLED_PREFIX)) {
                     String relative = path.substring(BUNDLED_PREFIX.length());
