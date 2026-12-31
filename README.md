@@ -56,6 +56,8 @@ The `dist/` folder is a static site. Because it uses hash routing (`/#/test/1`),
 - **Web app (GitHub Pages):** https://ashu-sa.github.io/ielts-simulator/
 - **Source repository:** https://github.com/ashu-sa/ielts-simulator
 
+The repository and GitHub Pages site are public, so anyone with the link can open the web app. Nothing is uploaded from inside the app itself.
+
 Every push to `main` runs `.github/workflows/deploy-pages.yml`, which runs the tests, builds the web app, packages the over-the-air bundle and deploys `dist/` to GitHub Pages. Pushing a web change is therefore all that is needed to update both the website and the Android app.
 
 ### How the app updates itself
@@ -94,7 +96,7 @@ A signed, installable APK is included:
 
 - **`IELTS-Simulator-v1.1.0.apk`** (also at `ielts-simulator/IELTS-Simulator-v1.1.0.apk` and `ielts-simulator/android/app/build/outputs/apk/release/app-release.apk`)
 - Package: `com.ielts.simulator` · Version 1.1.0 (versionCode 3) · Android 8.0+ (`minSdk 26`, `targetSdk 37`)
-- Size: about 390 MB — all Cambridge 19/20/21 audio, exam-page images, answer keys and sample pages are bundled for fully offline use.
+- Size: about 375 MB — all Cambridge 19/20/21 audio, exam-page images, answer keys and sample pages are bundled for fully offline use.
 - Permissions: the local Capacitor asset server uses the web layer only; **Internet** is used to check GitHub Pages for web updates; **Microphone** is requested only when you press a Record button for Speaking. Progress and recordings stay on the device.
 - **Live web updates:** v1.1.0 is the first APK with the self-hosted over-the-air updater (Capacitor Live Update plugin + the media fallback described above). Install this APK once; web updates after that arrive automatically from GitHub Pages.
 - **Fresh-start protection:** v1.0.1 cleared any progress saved by earlier builds once. Android cloud backup is disabled (`allowBackup=false`) so reinstalling starts clean. Progress saved in v1.1.0 (and in v1.0.1) is kept across normal updates as long as the APK is signed with the same key.
