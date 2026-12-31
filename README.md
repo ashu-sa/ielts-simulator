@@ -95,6 +95,7 @@ Wait for the **Deploy web + OTA to GitHub Pages** workflow to finish. The websit
 A signed, installable APK is included:
 
 - **`IELTS-Simulator-v1.1.1.apk`** (also at `ielts-simulator/IELTS-Simulator-v1.1.1.apk` and `ielts-simulator/android/app/build/outputs/apk/release/app-release.apk`)
+- **Direct download on the tablet:** https://github.com/ashu-sa/ielts-simulator/releases/latest (the APK is attached to the `v1.1.1` GitHub Release)
 - Package: `com.ielts.simulator` · Version 1.1.1 (versionCode 4) · Android 8.0+ (`minSdk 26`, `targetSdk 37`)
 - Size: about 375 MB — all Cambridge 19/20/21 audio, exam-page images, answer keys and sample pages are bundled for fully offline use.
 - Permissions: the local Capacitor asset server uses the web layer only; **Internet** is used to check GitHub Pages for web updates; **Microphone** is requested only when you press a Record button for Speaking. Progress and recordings stay on the device.
