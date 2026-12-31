@@ -219,7 +219,7 @@ function PaperListeningExam({ book, testId, test, mockId, practicePart }) {
     saveAttempt(attempt);
     clearSession(book, testId, sessionName);
     if (mockId && !isPart) recordMockAttempt(mockId, 'listening', attempt.id);
-    navigate(`/result/${attempt.id}`);
+    navigate(`/result/${attempt.id}`, { replace: true });
   }
 
   useEffect(() => {
@@ -526,7 +526,7 @@ function PaperReadingExam({ book, testId, test, mockId, practicePart }) {
     saveAttempt(attempt);
     clearSession(book, testId, sessionName);
     if (mockId && !isPart) recordMockAttempt(mockId, 'reading', attempt.id);
-    navigate(`/result/${attempt.id}`);
+    navigate(`/result/${attempt.id}`, { replace: true });
   };
 
   const secondsLeft = useCountdown(deadline, () => finalize(true), phase === 'exam');
@@ -672,7 +672,7 @@ function PaperWritingExam({ book, testId, test, mockId, practiceTask }) {
     saveAttempt(attempt);
     clearSession(book, testId, sessionName);
     if (mockId && !isPart) recordMockAttempt(mockId, 'writing', attempt.id);
-    navigate(`/result/${attempt.id}`);
+    navigate(`/result/${attempt.id}`, { replace: true });
   };
 
   const secondsLeft = useCountdown(deadline, () => finalize(true), phase === 'exam');

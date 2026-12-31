@@ -1,15 +1,25 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { X } from 'lucide-react';
+import { pushBackHandler } from '../lib/backHandlers.js';
 
 export default function Modal({ open, title, children, onClose, footer, size = 'md' }) {
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+
   useEffect(() => {
     if (!open) return undefined;
     const onKey = (e) => {
       if (e.key === 'Escape') onClose?.();
     };
     document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
+    // Android back closes the dialog instead of leaving the page/exam.
+    const removeBackHandler = pushBackHandler(() => closeRef.current?.());
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      removeBackHandler();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
 
   if (!open) return null;
   return (

@@ -89,7 +89,7 @@ export default function ReadingExam({ testId, test, mockId, practicePassage = nu
     clearSession(book, testId, sessionName);
     if (mockId && !isPart) recordMockAttempt(mockId, 'reading', attempt.id);
     submittedRef.current = true;
-    navigate(`/result/${attempt.id}`);
+    navigate(`/result/${attempt.id}`, { replace: true });
   };
 
   const secondsLeft = useCountdown(deadline, () => finalize(true), phase === 'exam');

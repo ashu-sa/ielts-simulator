@@ -69,7 +69,7 @@ export default function WritingExam({ testId, test, mockId, practiceTask = null,
     saveAttempt(attempt);
     clearSession(book, testId, sessionName);
     if (mockId && !isPart) recordMockAttempt(mockId, 'writing', attempt.id);
-    navigate(`/result/${attempt.id}`);
+    navigate(`/result/${attempt.id}`, { replace: true });
   };
 
   const secondsLeft = useCountdown(deadline, () => finalize(true), phase === 'exam');

@@ -96,7 +96,7 @@ export default function ListeningExam({ testId, test, mockId, practicePart = nul
     saveAttempt(attempt);
     clearSession(book, testId, sessionName);
     if (mockId && !isPart) recordMockAttempt(mockId, 'listening', attempt.id);
-    navigate(`/result/${attempt.id}`);
+    navigate(`/result/${attempt.id}`, { replace: true });
   };
 
   const secondsLeft = useCountdown(deadline, () => finalize(true), phase === 'active' || phase === 'review');

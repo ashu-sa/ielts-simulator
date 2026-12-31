@@ -277,7 +277,7 @@ export default function SpeakingExam({ testId, test, mockId, practicePart = null
     saveAttempt(attempt);
     clearSession(book, testId, sessionName);
     if (mockId && !isPart) recordMockAttempt(mockId, 'speaking', attempt.id);
-    navigate(`/result/${attempt.id}`);
+    navigate(`/result/${attempt.id}`, { replace: true });
   };
 
   const introProps = isPart

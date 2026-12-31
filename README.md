@@ -94,21 +94,22 @@ Wait for the **Deploy web + OTA to GitHub Pages** workflow to finish. The websit
 
 A signed, installable APK is included:
 
-- **`IELTS-Simulator-v1.1.0.apk`** (also at `ielts-simulator/IELTS-Simulator-v1.1.0.apk` and `ielts-simulator/android/app/build/outputs/apk/release/app-release.apk`)
-- Package: `com.ielts.simulator` · Version 1.1.0 (versionCode 3) · Android 8.0+ (`minSdk 26`, `targetSdk 37`)
+- **`IELTS-Simulator-v1.1.1.apk`** (also at `ielts-simulator/IELTS-Simulator-v1.1.1.apk` and `ielts-simulator/android/app/build/outputs/apk/release/app-release.apk`)
+- Package: `com.ielts.simulator` · Version 1.1.1 (versionCode 4) · Android 8.0+ (`minSdk 26`, `targetSdk 37`)
 - Size: about 375 MB — all Cambridge 19/20/21 audio, exam-page images, answer keys and sample pages are bundled for fully offline use.
 - Permissions: the local Capacitor asset server uses the web layer only; **Internet** is used to check GitHub Pages for web updates; **Microphone** is requested only when you press a Record button for Speaking. Progress and recordings stay on the device.
-- **Live web updates:** v1.1.0 is the first APK with the self-hosted over-the-air updater (Capacitor Live Update plugin + the media fallback described above). Install this APK once; web updates after that arrive automatically from GitHub Pages.
+- **Live web updates:** v1.1.0 introduced the self-hosted over-the-air updater (Capacitor Live Update plugin + the media fallback described above). Install v1.1.1 once; web updates after that arrive automatically from GitHub Pages.
+- **Android back button / gesture:** v1.1.1 adds native backstack handling through the Capacitor App plugin. See “Android back button & backstack” below. Because this is a native change, it needs this APK (it cannot arrive over the air from v1.1.0).
 - **Fresh-start protection:** v1.0.1 cleared any progress saved by earlier builds once. Android cloud backup is disabled (`allowBackup=false`) so reinstalling starts clean. Progress saved in v1.1.0 (and in v1.0.1) is kept across normal updates as long as the APK is signed with the same key.
 
 ### Install on a tablet
 
-1. Copy `IELTS-Simulator-v1.1.0.apk` to the tablet (or connect via USB).
+1. Copy `IELTS-Simulator-v1.1.1.apk` to the tablet (or connect via USB).
 2. Open the APK in Files and allow “Install unknown apps” for that file manager when prompted.
 3. Or install over USB:
 
 ```bash
-adb install -r IELTS-Simulator-v1.1.0.apk
+adb install -r IELTS-Simulator-v1.1.1.apk
 ```
 
 For a completely clean start, uninstall the old app first (`adb uninstall com.ielts.simulator`).
@@ -209,6 +210,18 @@ All 8 official sample Writing answers with examiner comments from the book are a
 - Every Speaking prompt from all four tests.
 - Plain-English exam format guide and a clear “what's official vs estimated” section.
 
+## Android back button & backstack
+
+The app now handles the Android system back button and back gesture properly (in the web version, the browser’s own Back button works as usual):
+
+- **Inside the app:** Back walks the in-app history stack one screen at a time — for example Dashboard → Practice tests → Test 1 → Listening Part 1 → Back → Test 1 → Back → Practice tests → Back → Dashboard.
+- **Open dialog or zoomed exam page:** Back closes the topmost modal/zoom viewer first and stays on the current page (including mid-exam).
+- **At the first screen (Dashboard with nothing left in history):** Back sends the app to the background (`moveTaskToBack`) instead of closing it, so returning from Recents restores the exact place.
+- **Finishing an exam/section:** The result page replaces the completed exam entry in history, so Back from a result goes to the Test page/hub instead of reopening a finished exam. In a full mock, each section’s result replaces its exam screen while “Continue to …” pushes the next section, so Back from a later section’s result naturally steps through the earlier results.
+- **Saved progress:** Leaving an exam with Back keeps the in-progress session saved; Resume picks it up where it stopped (for Listening, audio resumes from the saved position).
+
+Implementation: `@capacitor/app` emits the native `backButton` event → `src/lib/nativeBack.js` closes overlay handlers registered in `src/lib/backHandlers.js` (used by `Modal.jsx`) or calls `window.history.back()` using React Router’s history index, and calls `App.minimizeApp()` at the root.
+
 ## Tracking everything you start
 
 Nothing you start is thrown away when you begin something else.
@@ -256,6 +269,8 @@ src/
     paperScoring.js answer-sheet type inference, part ranges and paper marking
     assets.js      asset URL resolver (GitHub Pages sub-path + native /__bundled__ media)
     ota.js         self-hosted live-update client (manifest, checksum, next-launch apply)
+    nativeBack.js  Android back button → close overlay / in-app history / minimize at root
+    backHandlers.js  overlay close-handler stack used by Modal and nativeBack
     hooks.js       deadline countdown + tick hook
   context/         BookContext (selected Cambridge number)
   components/      exam intro, top bar, book switcher, progress tracker, question renderer, band ring, modal, update notice

@@ -8,6 +8,7 @@ import UpdateNotice from './components/UpdateNotice.jsx';
 import { BookProvider, useBook } from './context/BookContext.jsx';
 import { IS_NATIVE } from './lib/assets.js';
 import { APP_BUILD_ID, APP_VERSION } from './lib/ota.js';
+import { registerNativeBackHandler } from './lib/nativeBack.js';
 import { useOtaState } from './lib/useOtaState.js';
 import Dashboard from './pages/Dashboard.jsx';
 import TestsPage from './pages/TestsPage.jsx';
@@ -116,6 +117,19 @@ function AppShell() {
 }
 
 export default function App() {
+  useEffect(() => {
+    let cancelled = false;
+    let cleanup = () => {};
+    registerNativeBackHandler().then((fn) => {
+      if (cancelled) fn();
+      else cleanup = fn;
+    });
+    return () => {
+      cancelled = true;
+      cleanup();
+    };
+  }, []);
+
   return (
     <HashRouter>
       <BookProvider>
