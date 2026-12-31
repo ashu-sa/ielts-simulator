@@ -1,0 +1,19 @@
+{
+  "appId": "com.ielts.simulator",
+  "appName": "IELTS Simulator",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "backgroundColor": "#0f1f1a",
+    "allowMixedContent": false
+  },
+  "plugins": {
+    "LiveUpdate": {
+      "readyTimeout": 15000,
+      "autoBlockRolledBackBundles": true,
+      "autoDeleteBundles": true
+    }
+  }
+}

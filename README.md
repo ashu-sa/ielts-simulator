@@ -1,0 +1,291 @@
+# IELTS Simulator · Cambridge IELTS 19, 20 & 21 Academic
+
+An offline-first IELTS practice simulator built from the supplied Cambridge IELTS 19, 20 and 21 Academic books and audio recordings. It covers four tests per book with real exam timing, one-play Listening audio, play/pause with a non-seekable progress bar, official answer-key marking, band scores, full/custom/part mocks, persistent progress tracking and study resources.
+
+## Choose your Cambridge number
+
+A **Cambridge 19 / 20 / 21** selector sits in the top bar (and the selected edition is shown in the sidebar). Everything on screen is scoped to the selected book:
+
+- Practice tests, Part mocks, Results, the progress tracker, Study resources, in-progress sessions, completed attempts and best bands are **book-scoped**. Nothing from another Cambridge number is mixed in.
+- Switching the book shows only that book's tests, resources, attempts and mocks. A result or mock report opened from history always uses the book it belongs to.
+- Old single-book data (Cambridge 19 attempts, mocks and in-progress sessions from earlier versions) is migrated automatically into the Cambridge 19 namespace, so work already started is preserved.
+
+### What each supplied book contains
+
+| Book | What is used | Mode |
+|---|---|---|
+| **Cambridge 19** | All 4 tests × Listening, Reading, Writing, Speaking; official answer keys; 8 sample Writing answers; all Speaking prompts | Fully structured interactive questions (`src/data/*.js`) |
+| **Cambridge 20** | The supplied PDF contains **Listening and Reading only** (4 tests + official answer keys). Writing and Speaking are **not** in that PDF, so they are shown as “Not in book” and are never borrowed from Cambridge 19 or 21. | Paper mode: original PDF pages + on-screen answer sheet |
+| **Cambridge 21** | All 4 tests × Listening, Reading, Writing, Speaking; official answer keys; 15 pages of official sample Writing answers; all Speaking prompts | Paper mode for Listening/Reading/Writing; structured Speaking prompts; sample Writing pages as gallery |
+
+### Paper mode (Cambridge 20 & 21)
+
+- The original exam pages are rendered as images from the supplied PDFs (`public/papers/c20`, `public/papers/c21`) with Prev / Next and a page-number strip for navigation, plus an enlarge button.
+- Answers are entered on an **on-screen answer sheet** beside the paper. Question types are inferred from the official answer key:
+  - fixed sets (TRUE/FALSE/NOT GIVEN, YES/NO/NOT GIVEN) become dropdowns;
+  - single-letter answers (A–I) become letter dropdowns;
+  - “Choose TWO letters” pairs become tick-two-letter rows labelled e.g. `20–21`;
+  - gap-fill answers become text boxes with the official alternatives applied.
+- Listening uses the supplied recordings: Cambridge 20 `.m4a` files directly, and Cambridge 21 split recordings joined per part (e.g. `C21T1P1.1.mp3` + `C21T1P1.2.mp3` → one part). Play/pause and the non-seekable progress bar work exactly as in Cambridge 19.
+- Writing (Cambridge 21 only) shows the original task page on the left and the editor on the right; the result shows the estimated band plus the official sample answer pages from the book.
+- Speaking (Cambridge 21 only) uses the structured Part 1 / Part 2 / Part 3 prompts transcribed from the supplied book.
+- Study resources for a paper book include that book's own official answer-key pages and, for Cambridge 21, its official sample Writing-answer pages. Cambridge 20 shows clear “not included in the supplied PDF” messages for Writing/Speaking resources.
+- Full and custom mocks automatically include only the sections available for the selected book: four sections for Cambridge 19 and 21, and Listening + Reading for Cambridge 20.
+
+## Run it
+
+```bash
+cd ielts-simulator
+npm install
+npm run dev
+```
+
+Open the URL printed by Vite (usually `http://localhost:5173`).
+
+For a production build:
+
+```bash
+npm run build
+npm run preview
+```
+
+The `dist/` folder is a static site. Because it uses hash routing (`/#/test/1`), it can be hosted on any static host without rewrite rules.
+
+## Hosted web app & live updates
+
+- **Web app (GitHub Pages):** https://ashu-sa.github.io/ielts-simulator/
+- **Source repository:** https://github.com/ashu-sa/ielts-simulator
+
+Every push to `main` runs `.github/workflows/deploy-pages.yml`, which runs the tests, builds the web app, packages the over-the-air bundle and deploys `dist/` to GitHub Pages. Pushing a web change is therefore all that is needed to update both the website and the Android app.
+
+### How the app updates itself
+
+1. On launch the app calls `LiveUpdate.ready()` (Capacitor Live Update plugin) so a broken bundle would automatically roll back to the copy shipped in the APK.
+2. It fetches `https://ashu-sa.github.io/ielts-simulator/ota/latest.json` in the background. Offline launches simply keep using the installed version.
+3. If the manifest has a newer `bundleId` (and the native app is new enough), the app downloads the bundle, verifies its SHA-256 checksum, and queues it with `setNextBundle(...)`. It **never reloads in the middle of an exam** — a small “Update installed — reopen the app to apply it” notice appears instead.
+4. On the next launch the new bundle is used. If it fails to call `ready()` within 15 seconds, the plugin rolls back to the previous/bundled version and blocks the bad bundle (`autoBlockRolledBackBundles`). Old bundles are cleaned up automatically (`autoDeleteBundles`).
+5. The sidebar footer shows the running version and whether it is the bundled, live-update or web build.
+
+### Small bundles, full offline support
+
+The update zip contains only the app shell (`index.html`, JS, CSS, fonts, icons, small images — about **2.3 MB**). The large media (`public/audio` and `public/papers`, ~360 MB) stays in the APK.
+
+The web app loads media through `/__bundled/...` inside the app. A `RouteProcessor` in `android/app/src/main/java/com/ielts/simulator/MainActivity.java` serves that path from the active live-update bundle if the file exists there, otherwise from the APK's `assets/public/` copy. This means:
+
+- OTA updates stay tiny and fast;
+- Listening audio, exam pages and paper images keep working **offline** after an update;
+- a future web deploy can still override or add a media file by placing it in the OTA zip at the same relative path (e.g. `audio/...`, `papers/...`).
+
+OTA can only change the web layer. Changes to native plugins, permissions, the app icon or splash screen still need a new APK build; `scripts/build-ota.mjs` records the APK `versionCode` as `nativeVersionCode` in the manifest so older apps ignore bundles that require a newer native shell.
+
+### Publish a web update
+
+```bash
+git add -A
+git commit -m "Describe the change"
+git push
+```
+
+Wait for the **Deploy web + OTA to GitHub Pages** workflow to finish. The website is live immediately; the Android app picks up the update on its next launch (or force-close and reopen it). A manual run is available from the repository’s **Actions → Deploy web + OTA to GitHub Pages → Run workflow**.
+
+## Android tablet APK
+
+A signed, installable APK is included:
+
+- **`IELTS-Simulator-v1.1.0.apk`** (also at `ielts-simulator/IELTS-Simulator-v1.1.0.apk` and `ielts-simulator/android/app/build/outputs/apk/release/app-release.apk`)
+- Package: `com.ielts.simulator` · Version 1.1.0 (versionCode 3) · Android 8.0+ (`minSdk 26`, `targetSdk 37`)
+- Size: about 390 MB — all Cambridge 19/20/21 audio, exam-page images, answer keys and sample pages are bundled for fully offline use.
+- Permissions: the local Capacitor asset server uses the web layer only; **Internet** is used to check GitHub Pages for web updates; **Microphone** is requested only when you press a Record button for Speaking. Progress and recordings stay on the device.
+- **Live web updates:** v1.1.0 is the first APK with the self-hosted over-the-air updater (Capacitor Live Update plugin + the media fallback described above). Install this APK once; web updates after that arrive automatically from GitHub Pages.
+- **Fresh-start protection:** v1.0.1 cleared any progress saved by earlier builds once. Android cloud backup is disabled (`allowBackup=false`) so reinstalling starts clean. Progress saved in v1.1.0 (and in v1.0.1) is kept across normal updates as long as the APK is signed with the same key.
+
+### Install on a tablet
+
+1. Copy `IELTS-Simulator-v1.1.0.apk` to the tablet (or connect via USB).
+2. Open the APK in Files and allow “Install unknown apps” for that file manager when prompted.
+3. Or install over USB:
+
+```bash
+adb install -r IELTS-Simulator-v1.1.0.apk
+```
+
+For a completely clean start, uninstall the old app first (`adb uninstall com.ielts.simulator`).
+
+The APK is signed with the local release key in `android/ielts-simulator-release.keystore` (alias `ielts`; passwords can be overridden with `IELTS_KEYSTORE_PASSWORD` / `IELTS_KEY_PASSWORD` environment variables). The keystore is excluded from git; keep your local copy safe and use the same keystore for future APKs so installs update in place without losing progress.
+
+### Rebuild the APK
+
+```bash
+npm run build          # rebuild the web app into dist/
+npx cap sync android   # copy dist/ into the Android project, register plugins
+cd android
+gradle :app:assembleRelease   # or :app:assembleDebug
+```
+
+`JAVA_HOME` (JDK 21/27) and `ANDROID_HOME` must point to your JDK and Android SDK. The generated release APK is at `android/app/build/outputs/apk/release/app-release.apk`.
+
+To preview the OTA package locally after a build:
+
+```bash
+APP_BUILD_ID=v1.1.0-preview npm run build
+node scripts/build-ota.mjs
+# outputs dist/ota/<bundleId>.zip and dist/ota/latest.json
+```
+
+## What is included
+
+### All four tests × all four skills
+
+- **Listening** — 4 parts / 40 questions per test. The supplied recordings are copied into `public/audio/` and played directly in the browser.
+  - Audio starts only after pressing **Start Listening test** or a part-practice start button.
+  - A **progress bar** shows the current position (`00:00 / 07:53`) and a **play/pause** button lets you pause and resume the recording. The progress bar is display-only: there are no rewind, fast-forward, skip or click-to-seek controls.
+  - Pausing the audio does **not** pause the exam clock; the countdown keeps running (the paused state says so explicitly).
+  - The clock starts when the recording first begins and runs on an absolute deadline.
+  - Answers for each part lock the moment its recording ends; the next part begins automatically.
+  - After Part 4 there is a 2-minute locked review period, then the test submits itself.
+  - If a tab is refreshed or audio is blocked, the paper and audio position are saved and can be resumed.
+- **Reading** — 60-minute countdown, 3 passages and 40 questions per test, question palette, free movement between passages, auto-save, submission confirmation and automatic submission at zero.
+- **Writing** — 60-minute countdown, Task 1 and Task 2, live word counts, chart enlargement, auto-save, and an estimated practice band with criterion-by-criterion feedback.
+- **Speaking** — Parts 1–3 with realistic timers, a 1-minute Part 2 preparation phase that automatically starts the 2-minute long turn, optional microphone recording (kept in the tab only), and a four-criterion self-assessment rubric.
+
+### Part mocks, custom mocks and individual parts — **Part mocks** hub (`/#/part-mocks`)
+
+- **Single-section mocks** — take only Listening, only Reading, only Writing or only Speaking, straight from a 4×4 test/skill matrix. Each keeps its own best band and uses the full section timer.
+- **Custom mock builder** — choose a test and any combination of the four sections (for example Listening + Reading, Writing + Speaking, or Reading only). Selected sections run back-to-back, each unlocks the next, and the final report combines just the selected sections into an overall band.
+- **Full mock** — all four sections from the Dashboard, Practice Tests page or a test page.
+- **Individual part practice** — every sub-part of every test, with an instant score:
+  - Listening **Part 1–4** (10 questions, one recording played once, answers lock at the end, score shown immediately).
+  - Reading **Passage 1–3** (13/13/14 questions, 20-minute timer, submit or auto-submit).
+  - Writing **Task 1** (20 min) or **Task 2** (40 min) on its own, with an estimated task band.
+  - Speaking **Part 1 / 2 / 3** on its own, with part timers and self-assessment.
+- For Listening and Reading parts, the result shows the exact raw score (e.g. **8 / 10**), a 10-question/13-question/14-question accuracy percentage, the official answer review, and an indicative **band equivalent** obtained by scaling that part to a 40-question section. Part-practice attempts never overwrite full-section best bands.
+- Part practice is reachable from the Part mocks hub and from the four skill cards on each test page.
+- The same section also appears in **Results** with a label such as “Listening Part 1 · Test 1” or “Reading Passage 2 · Test 1”.
+
+### Full mock test
+
+Start a full mock from the Dashboard, Practice Tests page, a test page or the custom builder. A full mock runs Listening → Reading → Writing → Speaking; a custom mock runs only the selected sections in that order. Each completed section unlocks the next, and the final report shows the section bands, the overall mean (of four sections, or of the selected sections), and where to focus next.
+
+### Marking and band scores
+
+- Listening and Reading are marked automatically against the official **Cambridge IELTS 19 Academic answer key** (pp. 120–127).
+- Case, punctuation and accepted alternatives from the key are applied (`railway(s)`, `labour / labor`, `11 / eleven (am)`, `3.30 / three thirty / …`, etc.).
+- Two-letter questions (“Choose TWO letters”) accept either order and give credit for each correct letter.
+- Raw scores are converted with standard indicative IELTS Academic band tables. The book's own “If you score…” readiness guide is shown on each objective result.
+- Overall band = mean of the four section bands, rounded to the nearest 0.5.
+
+### Exactly how Writing and Speaking are graded
+
+Neither Writing nor Speaking uses an AI model or a paid API. They are transparent practice estimates, and the app labels them as such.
+
+**Writing — offline heuristic estimate**
+
+1. Each task is scored out of 9 on the four official criteria:
+   - **Task Achievement / Task Response** — word count versus the minimum (150 for Task 1, 250 for Task 2), presence of an overview for Task 1 or a clear position for Task 2, coverage of both views where the prompt asks for discussion, data references/comparisons for Task 1, examples and conclusion for Task 2.
+   - **Coherence & Cohesion** — paragraph count, whether a one-block answer is penalised, how many distinct linking devices are used and how appropriately.
+   - **Lexical Resource** — variety of content words, proportion of longer words (8+ letters), presence of 10+ letter words, repetition of the most frequent content word, and common spelling slips.
+   - **Grammatical Range & Accuracy** — average and variation in sentence length, range of complex/subordinate structures, punctuation, and detectable errors such as lowercase “i”, repeated words, doubled spaces, common misspellings and subject–verb patterns.
+2. The task band is the average of the four criterion scores, rounded to the nearest 0.5. Under-length answers are capped (below the minimum → at most 5.0; under 60–64% of the minimum → at most 4.5), and a single unparagraphed Task 2 essay is capped at 6.0. The heuristic never awards above 8.5.
+3. The full Writing band combines the tasks the official way: **Task 1 × ⅓ + Task 2 × ⅔**, rounded to the nearest 0.5. For single-task practice, the task band is shown directly.
+4. Every Writing result shows the four criterion scores, what worked, how to raise the band, your answer, and the official candidate sample answer with the book's examiner comment.
+
+**Speaking — self-assessment against the four criteria**
+
+1. No audio leaves the browser tab and no speech-to-text or AI pronunciation analysis is performed.
+2. After completing the full Speaking test or a single part, you rate yourself from 0 to 9 (in 0.5 steps) on **Fluency & Coherence, Lexical Resource, Grammatical Range & Accuracy, and Pronunciation**.
+3. The Speaking band is the mean of those four ratings, rounded to the nearest half band. In a full mock, that band feeds into the overall band alongside the other three sections.
+4. Recording is optional; it exists so you can listen back before rating yourself.
+
+All 8 official sample Writing answers with examiner comments from the book are available on each Writing result and in **Study resources**.
+
+### Study resources
+
+- Raw-score → band tables for Listening and Academic Reading.
+- The book's “If you score…” readiness table.
+- Overall-band rounding explanation.
+- All eight official sample Writing answers with examiner comments, filterable by test and task.
+- Every Speaking prompt from all four tests.
+- Plain-English exam format guide and a clear “what's official vs estimated” section.
+
+## Tracking everything you start
+
+Nothing you start is thrown away when you begin something else.
+
+- **Every mock is kept separately** — full mocks, 2-section mocks, single-section mocks and every individual part attempt live side by side. Starting a new mock no longer replaces an earlier in-progress or completed mock.
+- **Dashboard tracker** — a **“Started & saved for later”** panel lists:
+  - every mock in progress, with section dots, completed count, next section and a **Resume** button;
+  - every single section or part practice in progress (e.g. “Reading · Test 3 · 1 of 40 answered”, “Writing Task 2 · Test 4 · 22 words written”, “Speaking Part 2 · Test 2 · preparation minute”), with **Resume**;
+  - completed mocks with their overall band and a **Report** link.
+- **Part mocks hub** shows the same tracker, including the full completed-mock list.
+- **Resume works mid-section**:
+  - Listening keeps answers, current part, audio position and remaining clock estimate, even inside a specific mock;
+  - Reading keeps answers and remaining time;
+  - Writing keeps both answers and remaining time;
+  - Speaking keeps the current stage, Part 2 notes, ratings and remaining prep/talk deadlines.
+- **No cross-contamination**: a mock-scoped section session is keyed to that mock (`reading@mock_x`), so it never collides with standalone single-section practice or another mock of the same test.
+- **Discard** buttons are available for in-progress items. Discarding a mock removes its unfinished state only; attempts already submitted stay in Results. Completed mock reports can be removed from the tracker without deleting attempt history.
+
+Everything is stored in the browser's `localStorage`:
+
+- `ielts19.book.v1` — currently selected Cambridge book (19, 20 or 21).
+- `ielts19.attempts.v1` — completed attempt history (up to 200 attempts), including full-section, mock and part-practice results; every attempt carries its `book`, with older attempts defaulting to 19.
+- `ielts19.mocks.v1` — every full/custom/part mock started on this browser (up to 60), each with its `book`, selected sections, next section and attempt links.
+- `ielts19.session.v2.<book>.<test>.<section>[.<pN|tN>][@<mockId>]` — in-progress state for full sections, individual parts and mock-scoped sections. Legacy `v1` sessions are migrated to the Cambridge 19 namespace automatically.
+
+No account, server or network request is needed at runtime. Speaking recordings are object URLs held in memory for the current tab only; the spoken-stage progress, notes and ratings are persisted, but recordings from before a page refresh are not retained.
+
+## Project layout
+
+```
+src/
+  data/
+    listening.js   4 tests × 4 parts, all questions and notes/tables
+    reading.js     4 tests × 3 passages, all questions and diagrams data
+    writing.js     4 tests × 2 tasks, images metadata, official samples
+    speaking.js    4 tests × 3 parts, all prompts
+    answers.js     official Cambridge 19 Listening & Reading answer keys
+    paperBooks.js  Cambridge 20 & 21 page ranges, official keys, writing/speaking data
+    tests.js       book registry + Cambridge 19 structured tests
+  lib/
+    scoring.js     normalisation, alternatives, multi-letter scoring
+    band.js        band conversion & overall rounding
+    writingEval.js heuristic Writing evaluation
+    storage.js     book-scoped attempts, sessions, multiple mocks + legacy migration
+    paperScoring.js answer-sheet type inference, part ranges and paper marking
+    assets.js      asset URL resolver (GitHub Pages sub-path + native /__bundled__ media)
+    ota.js         self-hosted live-update client (manifest, checksum, next-launch apply)
+    hooks.js       deadline countdown + tick hook
+  context/         BookContext (selected Cambridge number)
+  components/      exam intro, top bar, book switcher, progress tracker, question renderer, band ring, modal, update notice
+  pages/           Dashboard, Tests, Test, Listening/Reading/Writing/Speaking exams (full + single-part modes),
+                   PartMocksPage (single-section & custom mocks + part hub), PartExamPage, PartResult,
+                   PaperExam (Cambridge 20/21), results, mock report, resources
+public/
+  audio/           Cambridge 19/20/21 recordings (test1-part1…, c20/, c21/)
+  papers/          original Cambridge 20 & 21 exam pages, answer keys and sample Writing pages
+  images/          writing task charts and the Listening Test 1 map
+scripts/
+  build-ota.mjs    packages dist/ota/<bundleId>.zip + latest.json for in-app updates
+.github/workflows/
+  deploy-pages.yml tests → build → package OTA → deploy dist/ to GitHub Pages
+android/           Capacitor Android project (MainActivity has the /__bundled__ media route)
+tests/
+  core.test.mjs    scoring, keys, bands, writing evaluation checks
+```
+
+## Tests
+
+```bash
+npm test
+```
+
+Checks include: every objective section covers questions 1–40 exactly once with a key; all-correct official keys yield 40/40 for every test (Cambridge 19, 20 and 21); Cambridge 20/21 official keys, part ranges, TRUE/FALSE/NOT GIVEN and two-letter either-order scoring; gap alternatives and partial credit; band conversion/rounding; Writing evaluation edge cases.
+
+## Source material
+
+All test questions, passages, answer keys, sample Writing answers, Speaking prompts, audio and chart images come from the supplied files in the parent folder:
+
+- `Cambridge IELTS 19 Academic l[@cambridge_library].pdf`
+- `T1 P1 … T4 P4` MP3 recordings
+
+Text was extracted from the PDF and lightly normalised for screen display (typography, OCR artifacts and layout). Where the book's examiner comment quotes a candidate error, the sample answer preserves it so the comment and answer line up. The original book content remains © Cambridge University Press & Assessment 2024; use it for personal practice only.

@@ -1,0 +1,345 @@
+// Local persistence for attempts, drafts and the full-mock flow.
+
+const ATTEMPTS_KEY = 'ielts19.attempts.v1';
+const MOCKS_KEY = 'ielts19.mocks.v1';
+const MOCK_KEY = 'ielts19.mock.v1';
+const SESSION_PREFIX = 'ielts19.session.v2.';
+const LEGACY_SESSION_PREFIX = 'ielts19.session.v1.';
+const DEFAULT_BOOK = 19;
+
+const attemptBook = (a) => Number(a?.book) || DEFAULT_BOOK;
+const mockBook = (m) => Number(m?.book) || DEFAULT_BOOK;
+let legacyMigrated = false;
+
+// Move sessions created before multi-book support into the Cambridge 19 namespace.
+function migrateLegacySessions() {
+  if (legacyMigrated) return;
+  legacyMigrated = true;
+  try {
+    const moves = [];
+    for (let i = 0; i < localStorage.length; i += 1) {
+      const key = localStorage.key(i);
+      if (key && key.startsWith(LEGACY_SESSION_PREFIX)) {
+        const raw = localStorage.getItem(key);
+        const nextKey = `${SESSION_PREFIX}19.${key.slice(LEGACY_SESSION_PREFIX.length)}`;
+        moves.push([key, nextKey, raw]);
+      }
+    }
+    for (const [oldKey, newKey, raw] of moves) {
+      if (raw != null && localStorage.getItem(newKey) == null) {
+        localStorage.setItem(newKey, raw);
+        localStorage.removeItem(oldKey);
+      }
+    }
+  } catch {
+    // ignore
+  }
+}
+
+function readJson(key, fallback) {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function writeJson(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Storage may be unavailable or full; the app still works for this sitting.
+  }
+}
+
+export function makeId(prefix = 'att') {
+  return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+}
+
+// ---------- Attempts ----------
+export function getAttempts(book) {
+  const list = readJson(ATTEMPTS_KEY, []);
+  const arr = Array.isArray(list) ? list : [];
+  if (book == null) return arr;
+  return arr.filter((a) => attemptBook(a) === Number(book));
+}
+
+export function saveAttempt(attempt) {
+  const saved = { ...attempt, book: Number(attempt.book) || DEFAULT_BOOK };
+  const list = getAttempts();
+  const next = [saved, ...list.filter((a) => a.id !== saved.id)].slice(0, 200);
+  writeJson(ATTEMPTS_KEY, next);
+  return saved;
+}
+
+export function getAttempt(id) {
+  return getAttempts().find((a) => a.id === id) || null;
+}
+
+export function getBestBySection(book) {
+  const attempts = getAttempts(book);
+  const best = {};
+  for (const a of attempts) {
+    // Single-part practice has its own best-score table, so it must not
+    // masquerade as a full-section mock result.
+    if (a.scope === 'part') continue;
+    if (!best[a.testId]) best[a.testId] = {};
+    const cur = best[a.testId][a.section];
+    if (!cur || a.band > cur.band || (a.band === cur.band && a.date > cur.date)) {
+      best[a.testId][a.section] = a;
+    }
+  }
+  return best;
+}
+
+export function getLatestBySection(book) {
+  const attempts = getAttempts(book);
+  const latest = {};
+  for (const a of attempts) {
+    if (a.scope === 'part') continue;
+    if (!latest[a.testId]) latest[a.testId] = {};
+    if (!latest[a.testId][a.section] || a.date > latest[a.testId][a.section].date) {
+      latest[a.testId][a.section] = a;
+    }
+  }
+  return latest;
+}
+
+// Best single-part / passage / task / speaking-part attempt, keyed for the
+// Part mocks hub and Test page chips: "<testId>.<section>.<partNo>".
+export function getPartBest(book) {
+  const attempts = getAttempts(book);
+  const best = {};
+  for (const a of attempts) {
+    if (a.scope !== 'part' || !a.partNo) continue;
+    const key = `${a.testId}.${a.section}.${a.partNo}`;
+    const cur = best[key];
+    if (!cur || a.band > cur.band || (a.band === cur.band && a.date > cur.date)) {
+      best[key] = a;
+    }
+  }
+  return best;
+}
+
+export function clearAllData() {
+  try {
+    const keys = Object.keys(localStorage).filter((k) => k.startsWith('ielts19.'));
+    keys.forEach((k) => localStorage.removeItem(k));
+  } catch {
+    // ignore
+  }
+}
+
+// ---------- In-progress section sessions ----------
+// Full key: ielts19.session.v2.<book>.<testId>.<section>[.<pN|tN>][@<mockId>]
+export function sessionKey(book, testId, section) {
+  return `${SESSION_PREFIX}${Number(book) || DEFAULT_BOOK}.${testId}.${section}`;
+}
+
+export function loadSession(book, testId, section) {
+  migrateLegacySessions();
+  return readJson(sessionKey(book, testId, section), null);
+}
+
+export function saveSession(book, testId, section, data) {
+  migrateLegacySessions();
+  const key = sessionKey(book, testId, section);
+  const prev = readJson(key, null);
+  const now = Date.now();
+  writeJson(key, {
+    ...data,
+    startedAt: data.startedAt ?? prev?.startedAt ?? now,
+    updatedAt: now,
+  });
+}
+
+export function clearSession(book, testId, section) {
+  try {
+    localStorage.removeItem(sessionKey(book, testId, section));
+  } catch {
+    // ignore
+  }
+}
+
+export function removeSessionByKey(key) {
+  try {
+    localStorage.removeItem(key);
+  } catch {
+    // ignore
+  }
+}
+
+// Suffix after the prefix: "<book>.<testId>.<section>[.<pN|tN>][@<mockId>]".
+export function parseSessionName(name) {
+  const text = String(name);
+  const at = text.indexOf('@');
+  const mockId = at >= 0 ? text.slice(at + 1) : null;
+  const left = at >= 0 ? text.slice(0, at) : text;
+  const tokens = left.split('.');
+  const book = Number(tokens[0]) || DEFAULT_BOOK;
+  const testId = Number(tokens[1]);
+  const section = tokens[2] || '';
+  const suffix = tokens[3] || '';
+  let partNo = null;
+  if (suffix.startsWith('p') || suffix.startsWith('t')) {
+    const n = Number(suffix.slice(1));
+    if (Number.isInteger(n) && n > 0) partNo = n;
+  }
+  return { book, testId, section, partNo, mockId, base: tokens.slice(2).join('.') };
+}
+
+// Every standalone (non-mock) in-progress practice session for the selected
+// Cambridge book, newest first. A session is kept until submitted, finished,
+// or deliberately discarded.
+export function listInProgressSessions(book) {
+  migrateLegacySessions();
+  const out = [];
+  try {
+    for (let i = 0; i < localStorage.length; i += 1) {
+      const key = localStorage.key(i);
+      if (!key || !key.startsWith(SESSION_PREFIX)) continue;
+      const raw = localStorage.getItem(key);
+      if (!raw) continue;
+      let data;
+      try { data = JSON.parse(raw); } catch { continue; }
+      if (!data || typeof data !== 'object') continue;
+      const name = key.slice(SESSION_PREFIX.length);
+      const parsed = parseSessionName(name);
+      if (parsed.mockId) continue; // mock sessions are shown via the mocks tracker
+      if (book != null && parsed.book !== Number(book)) continue;
+      const fallbackTime = Date.now();
+      out.push({
+        key,
+        name,
+        ...parsed,
+        data,
+        startedAt: data.startedAt || data.updatedAt || fallbackTime,
+        updatedAt: data.updatedAt || data.startedAt || fallbackTime,
+      });
+    }
+  } catch {
+    // localStorage unavailable
+  }
+  return out.sort((a, b) => b.updatedAt - a.updatedAt);
+}
+
+// ---------- Mock tests (full & custom part mocks) ----------
+const MOCK_ORDER = ['listening', 'reading', 'writing', 'speaking'];
+
+function normalizeMock(m) {
+  if (!m || typeof m !== 'object') return null;
+  const chosen = Array.isArray(m.sections) && m.sections.length
+    ? MOCK_ORDER.filter((s) => m.sections.includes(s))
+    : [...MOCK_ORDER];
+  return {
+    ...m,
+    book: mockBook(m),
+    sections: chosen.length ? chosen : [...MOCK_ORDER],
+    attempts: m.attempts && typeof m.attempts === 'object' ? m.attempts : {},
+  };
+}
+
+// All mocks ever started on this browser, newest activity first. Starting a new
+// mock never deletes an older in-progress or completed one.
+export function getMocks(book) {
+  let list = readJson(MOCKS_KEY, null);
+  if (!Array.isArray(list)) {
+    const legacy = readJson(MOCK_KEY, null);
+    list = legacy ? [legacy] : [];
+    if (legacy) writeJson(MOCKS_KEY, list);
+  }
+  const sorted = list
+    .map(normalizeMock)
+    .filter(Boolean)
+    .sort((a, b) => new Date(b.updatedAt || b.startedAt || 0) - new Date(a.updatedAt || a.startedAt || 0));
+  if (book == null) return sorted;
+  return sorted.filter((m) => m.book === Number(book));
+}
+
+// Most recently touched mock that is still in progress, for the selected book.
+export function getMock(book) {
+  return getMocks(book).find((m) => m.next !== 'complete') || null;
+}
+
+export function getActiveMockForTest(book, testId) {
+  const id = Number(testId);
+  return getMocks(book).find((m) => m.testId === id && m.next !== 'complete') || null;
+}
+
+export function startMock(book, testId, sections) {
+  const chosen = MOCK_ORDER.filter((s) => (!sections || sections.includes(s)));
+  const selected = chosen.length ? chosen : [...MOCK_ORDER];
+  const now = new Date().toISOString();
+  const mock = {
+    mockId: makeId('mock'),
+    book: Number(book) || DEFAULT_BOOK,
+    testId: Number(testId),
+    startedAt: now,
+    updatedAt: now,
+    sections: selected,
+    next: selected[0],
+    attempts: {},
+  };
+  writeJson(MOCKS_KEY, [mock, ...getMocks()].slice(0, 60));
+  return mock;
+}
+
+export function getMockById(mockId) {
+  return getMocks().find((m) => m.mockId === mockId) || null;
+}
+
+function writeMocks(list) {
+  writeJson(MOCKS_KEY, list.slice(0, 60));
+}
+
+export function updateMock(mock) {
+  const next = getMocks().map((m) => (m.mockId === mock.mockId ? { ...mock, updatedAt: new Date().toISOString() } : m));
+  writeMocks(next);
+  return mock;
+}
+
+export function recordMockAttempt(mockId, section, attemptId) {
+  const mocks = getMocks();
+  const mock = mocks.find((m) => m.mockId === mockId);
+  if (!mock) return null;
+  const order = mock.sections;
+  const updated = {
+    ...mock,
+    attempts: { ...mock.attempts, [section]: attemptId },
+    updatedAt: new Date().toISOString(),
+  };
+  const next = order.find((s) => !updated.attempts[s]);
+  updated.next = next || 'complete';
+  writeMocks([updated, ...mocks.filter((m) => m.mockId !== mockId)]);
+  return updated;
+}
+
+// Discard an in-progress mock and any mock-scoped section sessions. Completed
+// attempt records remain in history.
+export function discardMock(mockId) {
+  writeMocks(getMocks().filter((m) => m.mockId !== mockId));
+  try {
+    const toRemove = [];
+    for (let i = 0; i < localStorage.length; i += 1) {
+      const key = localStorage.key(i);
+      if (key && key.startsWith(SESSION_PREFIX) && key.endsWith(`@${mockId}`)) toRemove.push(key);
+    }
+    toRemove.forEach((k) => localStorage.removeItem(k));
+  } catch {
+    // ignore
+  }
+}
+
+export function clearMock() {
+  try {
+    localStorage.removeItem(MOCK_KEY);
+  } catch {
+    // ignore
+  }
+}
+
+// Remove a completed mock from the tracker and reports list (history attempts stay).
+export function removeMock(mockId) {
+  writeMocks(getMocks().filter((m) => m.mockId !== mockId));
+}
