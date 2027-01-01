@@ -15,10 +15,12 @@ A **Cambridge 19 / 20 / 21** selector sits in the top bar (and the selected edit
 | Book | What is used | Mode |
 |---|---|---|
 | **Cambridge 19** | All 4 tests × Listening, Reading, Writing, Speaking; official answer keys; 8 sample Writing answers; all Speaking prompts | Fully structured interactive questions (`src/data/*.js`) |
-| **Cambridge 20** | The supplied PDF contains **Listening and Reading only** (4 tests + official answer keys). Writing and Speaking are **not** in that PDF, so they are shown as “Not in book” and are never borrowed from Cambridge 19 or 21. | Paper mode: original PDF pages + on-screen answer sheet |
-| **Cambridge 21** | All 4 tests × Listening, Reading, Writing, Speaking; official answer keys; 15 pages of official sample Writing answers; all Speaking prompts | Paper mode for Listening/Reading/Writing; structured Speaking prompts; sample Writing pages as gallery |
+| **Cambridge 20** | The supplied PDF contains **Listening and Reading only** (4 tests + official answer keys). Writing and Speaking are **not** in that PDF, so they are shown as “Not in book” and are never borrowed from Cambridge 19 or 21. | Listening: paper mode (original PDF pages + answer sheet); **Reading: structured passages + real question forms, same layout as Cambridge 19** |
+| **Cambridge 21** | All 4 tests × Listening, Reading, Writing, Speaking; official answer keys; 15 pages of official sample Writing answers; all Speaking prompts | Listening/Writing: paper mode; **Reading: structured passages + real question forms**; structured Speaking prompts; sample Writing pages as gallery |
 
 ### Paper mode (Cambridge 20 & 21)
+
+- **Reading is fully structured like Cambridge 19:** selectable passage text on the left (paragraph labels A–G where the book uses them, subtitles, footnotes), and real question forms on the right (notes/table/summary gap-fill, matching headings/people/sentence endings, sentence completion, multiple choice, TRUE/FALSE/NOT GIVEN, YES/NO/NOT GIVEN, choose TWO letters). Passages live in `src/data/paperReadingPassages.js`, question groups in `src/data/paperReadingQuestions.js`; official keys stay in `src/data/paperBooks.js`. Part practice (Passage 1–3) and full mocks use the same structured UI, copy/paste and drag-drop into gaps, review screen and scoring.
 
 - The original exam pages are rendered as images from the supplied PDFs (`public/papers/c20`, `public/papers/c21`) with Prev / Next and a page-number strip for navigation, plus an enlarge button.
 - Answers are entered on an **on-screen answer sheet** beside the paper. Question types are inferred from the official answer key:
@@ -152,7 +154,7 @@ node scripts/build-ota.mjs
 - **Reading** — 60-minute countdown, 3 passages and 40 questions per test, question palette, free movement between passages, auto-save, submission confirmation and automatic submission at zero.
   - **Copy / paste / drag-drop from the passage (all books):**
     - **Cambridge 19:** select any words in the passage → a floating **Copy** button appears; the copied text is put on the in-app clipboard (and the system clipboard when allowed). Tap an answer blank and press **Paste → Qn** (one tap, works on tablet touch) or use normal long-press/Ctrl+V paste. On desktop, a selected word can also be dragged straight onto a gap-fill blank.
-    - **Cambridge 20 & 21 (paper mode):** switch the left pane from **Original paper** to **Selectable text** (text extracted from the supplied PDFs, stored in `src/data/paperReadingText.js`) and use the same Copy → Paste pill or drag-drop flow. The original page images remain the authoritative paper; the Cambridge 21 text layer is OCR-based, so occasional source typos can remain.
+    - **Cambridge 20 & 21:** Reading now uses the same structured passage-left / question-forms-right layout as Cambridge 19 (passages and question groups converted from the supplied PDFs; original paper images remain available in Study resources). The old paper-mode text toggle (`src/data/paperReadingText.js`) remains as a fallback data source; occasional source typos from the PDFs may remain.
     - Copied text is trimmed and cleaned of wrapping quotes and trailing sentence punctuation before insertion (e.g. selecting `tournaments.` inserts `tournaments`). The in-app clipboard survives leaving/resuming the exam in the same session; the Paste pill appears whenever a gap-answer input is focused, including the note/table inputs on the C19 side.
 - **Writing** — 60-minute countdown, Task 1 and Task 2, live word counts, chart enlargement, auto-save, and an estimated practice band with criterion-by-criterion feedback.
 - **Speaking** — Parts 1–3 with realistic timers, a 1-minute Part 2 preparation phase that automatically starts the 2-minute long turn, optional microphone recording (kept in the tab only), and a four-criterion self-assessment rubric.
@@ -167,13 +169,15 @@ node scripts/build-ota.mjs
   - Reading **Passage 1–3** (13/13/14 questions, 20-minute timer, submit or auto-submit).
   - Writing **Task 1** (20 min) or **Task 2** (40 min) on its own, with an estimated task band.
   - Speaking **Part 1 / 2 / 3** on its own, with part timers and self-assessment.
-- For Listening and Reading parts, the result shows the exact raw score (e.g. **8 / 10**), a 10-question/13-question/14-question accuracy percentage, the official answer review, and an indicative **band equivalent** obtained by scaling that part to a 40-question section. Part-practice attempts never overwrite full-section best bands.
+- For Listening and Reading parts, the result shows the exact raw score (e.g. **8 / 10**), a 10-question/13-question/14-question accuracy percentage, the official answer review, and an indicative **band equivalent** obtained by scaling that part to a 40-question section. Part attempts never overwrite full-section best bands on their own — but **once every part of a section is completed** (Listening 1–4, Reading 1–3, Writing 1–2, Speaking 1–3) the best parts are combined into a derived section result flagged **“from parts”**: Listening/Reading sum raw marks and convert with the 40-question band table, Writing uses Task 1 × 1/3 + Task 2 × 2/3 rounded to the nearest half band, and Speaking averages the three part bands rounded to the nearest half band. Partial progress is shown as **Parts X/Y done** on test cards; combined results update the exam section best bands, Dashboard, Tests page, Part mocks table and Results (the best full-section attempt still wins if it is higher than the combined band).
 - Part practice is reachable from the Part mocks hub and from the four skill cards on each test page.
 - The same section also appears in **Results** with a label such as “Listening Part 1 · Test 1” or “Reading Passage 2 · Test 1”.
 
 ### Full mock test
 
 Start a full mock from the Dashboard, Practice Tests page, a test page or the custom builder. A full mock runs Listening → Reading → Writing → Speaking; a custom mock runs only the selected sections in that order. Each completed section unlocks the next, and the final report shows the section bands, the overall mean (of four sections, or of the selected sections), and where to focus next.
+
+**Already-completed sections prompt:** when a full mock is started for a test where some sections have already been completed before (latest completed full-section attempt per section for that book/test), a prompt lists the completed sections with their band/date and the remaining sections. The candidate can **Skip done & continue** (the new mock is prefilled with the previous attempt IDs, starts with the first missing section and still takes the mock-only 2-minute sticky-note break before it; skipped results are included in the final mock report), **Retake full mock** (fresh mock from the first section), or **Cancel**. If all sections are already complete, the prompt offers **View combined report** (from the completed results) or Retake full mock. A new mock with no completed sections starts directly at Listening as before.
 
 ### Mock-only sticky-note break (full mock & part mock)
 
@@ -315,7 +319,9 @@ src/
     speaking.js    4 tests × 3 parts, all prompts
     answers.js     official Cambridge 19 Listening & Reading answer keys
     paperBooks.js  Cambridge 20 & 21 page ranges, official keys, writing/speaking data
-    paperReadingText.js  selectable reading-passage text extracted from the Cambridge 20 & 21 PDFs
+    paperReadingText.js  selectable reading-passage text extracted from the Cambridge 20 & 21 PDFs (legacy fallback)
+    paperReadingPassages.js  structured Cambridge 20 & 21 reading passages (title, subtitle, labelled paragraphs, footnotes)
+    paperReadingQuestions.js structured Cambridge 20 & 21 reading question groups (all 40 questions per test)
     examTips.js    sticky-note tips for every section/part (video + preparation guide PDF)
     tests.js       book registry + Cambridge 19 structured tests
   lib/
@@ -336,7 +342,7 @@ src/
                    question renderer, band ring, modal, update notice
   pages/           Dashboard, Tests, Test, Listening/Reading/Writing/Speaking exams (full + single-part modes),
                    PartMocksPage (single-section & custom mocks + part hub), PartExamPage, PartResult,
-                   PaperExam (Cambridge 20/21), MockBreakPage, results, mock report, resources, StickyNotesPage
+                   PaperExam (Cambridge 20/21 Listening/Writing paper mode), MockBreakPage, results, mock report, resources, StickyNotesPage
 public/
   audio/           Cambridge 19/20/21 recordings (test1-part1…, c20/, c21/)
   papers/          original Cambridge 20 & 21 exam pages, answer keys and sample Writing pages
@@ -356,7 +362,7 @@ tests/
 npm test
 ```
 
-Checks include: every objective section covers questions 1–40 exactly once with a key; all-correct official keys yield 40/40 for every test (Cambridge 19, 20 and 21); Cambridge 20/21 official keys, part ranges, TRUE/FALSE/NOT GIVEN and two-letter either-order scoring; gap alternatives and partial credit; band conversion/rounding; Writing evaluation edge cases.
+Checks include: every objective section covers questions 1–40 exactly once with a key; all-correct official keys yield 40/40 for every test (Cambridge 19, 20 and 21); structured Cambridge 20/21 Reading data validation (40 questions per test, passage mapping 13/13/14, placeholders/items match ranges, answer letters belong to options, passages present); Cambridge 20/21 official keys, part ranges, TRUE/FALSE/NOT GIVEN and two-letter either-order scoring; gap alternatives and partial credit; band conversion/rounding; part aggregation (Listening/Reading raw sums, Writing 1/3–2/3 weighting, Speaking average, partial progress, full-section best precedence); full-mock skip prefill and next-section/break routing; Writing evaluation edge cases.
 
 ## Source material
 

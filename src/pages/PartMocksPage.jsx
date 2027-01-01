@@ -9,6 +9,8 @@ import ProgressTracker from '../components/ProgressTracker.jsx';
 import { SECTION_META, SECTION_ORDER } from '../data/tests.js';
 import { useBook } from '../context/BookContext.jsx';
 import { getBestBySection, getPartBest, startMock } from '../lib/storage.js';
+import { useFullMockStart } from '../lib/useFullMockStart.js';
+import FullMockStartModal from '../components/FullMockStartModal.jsx';
 import { bandColor, formatClock } from '../lib/format.js';
 import { attemptLabel, partUnitLabel } from '../lib/labels.js';
 
@@ -47,6 +49,7 @@ export default function PartMocksPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { book, info, meta: TEST_META, getTest } = useBook();
+  const { prompt: fullMockPrompt, requestFullMock, closePrompt, skipDone, retakeAll } = useFullMockStart(book, getTest);
   const queryTest = Number(searchParams.get('test'));
   const querySkill = searchParams.get('skill');
   const initialTest = TEST_META.some((t) => t.id === queryTest) ? queryTest : 1;
@@ -73,6 +76,10 @@ export default function PartMocksPage() {
 
   const startCustom = () => {
     if (!orderedSelected.length) return;
+    if (orderedSelected.length === availableSections.length) {
+      requestFullMock(testId);
+      return;
+    }
     const m = startMock(book, testId, orderedSelected);
     navigate(`/exam/${m.sections[0]}/${testId}?mock=${m.mockId}`);
   };
@@ -207,7 +214,7 @@ export default function PartMocksPage() {
                             <span className={`smc-icon ${SKILL_TONE[s]}`}><Icon size={15} /></span>
                             <span className="smc-text">
                               <strong style={{ color: a ? bandColor(a.band) : undefined }}>{a ? `Band ${a.band.toFixed(1)}` : 'Start'}</strong>
-                              <small>{a ? 'Done · retake' : SECTION_META[s].durationLabel}</small>
+                              <small>{a ? (a.fromParts ? 'From all parts · retake' : 'Done · retake') : SECTION_META[s].durationLabel}</small>
                             </span>
                           </Link>
                         </td>
@@ -287,6 +294,8 @@ export default function PartMocksPage() {
           {availableSkills.includes('speaking') && <span><strong>Speaking parts:</strong> practise one part with timers, then self-rate the four criteria.</span>}
         </div>
       </section>
+
+      <FullMockStartModal prompt={fullMockPrompt} onClose={closePrompt} onSkipDone={skipDone} onRetakeAll={retakeAll} />
     </div>
   );
 }

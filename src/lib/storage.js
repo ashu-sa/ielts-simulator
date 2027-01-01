@@ -1,5 +1,7 @@
 // Local persistence for attempts, drafts and the full-mock flow.
 
+import { partBandEquivalent, rawToBand, roundHalf } from './band.js';
+
 const ATTEMPTS_KEY = 'ielts19.attempts.v1';
 const MOCKS_KEY = 'ielts19.mocks.v1';
 const MOCK_KEY = 'ielts19.mock.v1';
@@ -77,17 +79,110 @@ export function getAttempt(id) {
   return getAttempts().find((a) => a.id === id) || null;
 }
 
+const PART_TOTALS = { listening: 4, reading: 3, writing: 2, speaking: 3 };
+
+// Combine the best part/passage/task attempts of one section into a single
+// section result. Only used when every part has been completed.
+function combinePartAttempts(section, parts) {
+  if (!parts.length) return null;
+  if (section === 'listening' || section === 'reading') {
+    const raw = parts.reduce((sum, a) => sum + (Number(a.raw) || 0), 0);
+    const total = parts.reduce((sum, a) => sum + (Number(a.total) || 0), 0);
+    const band = total === 40 ? rawToBand(section, raw) : partBandEquivalent(section, raw, total);
+    return { raw, total, band };
+  }
+  if (section === 'writing') {
+    const t1 = parts.find((a) => Number(a.partNo) === 1);
+    const t2 = parts.find((a) => Number(a.partNo) === 2);
+    if (!t1 || !t2) return null;
+    // Same weighting as a full Writing test: Task 1 × 1/3 + Task 2 × 2/3.
+    return { raw: null, total: 2, band: roundHalf(Number(t1.band) * (1 / 3) + Number(t2.band) * (2 / 3)) };
+  }
+  if (section === 'speaking') {
+    // Average of the parts, rounded to the nearest half band.
+    return { raw: null, total: parts.length, band: roundHalf(parts.reduce((sum, a) => sum + Number(a.band), 0) / parts.length) };
+  }
+  return null;
+}
+
+// Best attempt per part/passage/task plus completion summaries for every
+// test/section: { [testId]: { [section]: { parts: { [partNo]: attempt },
+//   done, total, allDone, band, raw, totalRaw, date } } }.
+export function getPartProgress(book) {
+  const attempts = getAttempts(book);
+  const out = {};
+  for (const a of attempts) {
+    if (a.scope !== 'part' || !a.partNo) continue;
+    const total = PART_TOTALS[a.section];
+    if (!total) continue;
+    const partNo = Number(a.partNo);
+    if (!Number.isInteger(partNo) || partNo < 1 || partNo > total) continue;
+    if (!out[a.testId]) out[a.testId] = {};
+    if (!out[a.testId][a.section]) {
+      out[a.testId][a.section] = { parts: {}, done: 0, total, allDone: false, band: null, raw: null, totalRaw: null, date: null };
+    }
+    const entry = out[a.testId][a.section];
+    const cur = entry.parts[partNo];
+    if (!cur || a.band > cur.band || (a.band === cur.band && a.date > cur.date)) {
+      entry.parts[partNo] = a;
+    }
+  }
+  for (const testId of Object.keys(out)) {
+    for (const section of Object.keys(out[testId])) {
+      const entry = out[testId][section];
+      const parts = Object.values(entry.parts).sort((a, b) => Number(a.partNo) - Number(b.partNo));
+      entry.done = parts.length;
+      entry.allDone = parts.length === entry.total;
+      entry.date = parts.reduce((latest, a) => (a.date > latest ? a.date : latest), '');
+      if (entry.allDone) {
+        const combined = combinePartAttempts(section, parts);
+        if (combined) {
+          entry.band = combined.band;
+          entry.raw = combined.raw;
+          entry.totalRaw = combined.total;
+        }
+      }
+    }
+  }
+  return out;
+}
+
 export function getBestBySection(book) {
   const attempts = getAttempts(book);
   const best = {};
-  for (const a of attempts) {
-    // Single-part practice has its own best-score table, so it must not
-    // masquerade as a full-section mock result.
-    if (a.scope === 'part') continue;
+  const consider = (a) => {
     if (!best[a.testId]) best[a.testId] = {};
     const cur = best[a.testId][a.section];
     if (!cur || a.band > cur.band || (a.band === cur.band && a.date > cur.date)) {
       best[a.testId][a.section] = a;
+    }
+  };
+  for (const a of attempts) {
+    // Individual part attempts are kept in their own part-best table; they
+    // only become a section result when EVERY part has been completed
+    // (combined below, flagged with fromParts: true).
+    if (a.scope === 'part') continue;
+    consider(a);
+  }
+  const partProgress = getPartProgress(book);
+  for (const [testId, sections] of Object.entries(partProgress)) {
+    for (const [section, entry] of Object.entries(sections)) {
+      if (!entry.allDone || entry.band == null) continue;
+      consider({
+        id: `parts_${Number(book) || DEFAULT_BOOK}_${testId}_${section}`,
+        book: Number(book) || DEFAULT_BOOK,
+        testId: Number(testId),
+        section,
+        date: entry.date,
+        raw: entry.raw,
+        total: section === 'listening' || section === 'reading' ? entry.totalRaw : entry.total,
+        band: entry.band,
+        scope: 'section_from_parts',
+        fromParts: true,
+        autoSubmitted: false,
+        mockId: null,
+        readiness: null,
+      });
     }
   }
   return best;
@@ -267,10 +362,18 @@ export function getActiveMockForTest(book, testId) {
   return getMocks(book).find((m) => m.testId === id && m.next !== 'complete') || null;
 }
 
-export function startMock(book, testId, sections) {
+export function startMock(book, testId, sections, prefilledAttempts = null) {
   const chosen = MOCK_ORDER.filter((s) => (!sections || sections.includes(s)));
   const selected = chosen.length ? chosen : [...MOCK_ORDER];
   const now = new Date().toISOString();
+  // Optional: skip chapters already completed previously by pre-filling their
+  // attempt IDs (used by the "skip done sections & continue" prompt).
+  const attempts = {};
+  if (prefilledAttempts && typeof prefilledAttempts === 'object') {
+    for (const s of selected) {
+      if (prefilledAttempts[s]) attempts[s] = prefilledAttempts[s];
+    }
+  }
   const mock = {
     mockId: makeId('mock'),
     book: Number(book) || DEFAULT_BOOK,
@@ -278,8 +381,8 @@ export function startMock(book, testId, sections) {
     startedAt: now,
     updatedAt: now,
     sections: selected,
-    next: selected[0],
-    attempts: {},
+    next: selected.find((s) => !attempts[s]) || 'complete',
+    attempts,
   };
   writeJson(MOCKS_KEY, [mock, ...getMocks()].slice(0, 60));
   return mock;

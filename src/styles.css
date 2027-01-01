@@ -1947,3 +1947,17 @@ ul { margin: 0; padding: 0; }
   .mock-break-timer-card > strong { font-size: 48px; }
   .mock-break-timer-card { max-width: none; }
 }
+
+.parts-done-note { flex-basis: 100%; font-size: 10px; font-weight: 700; color: var(--muted); text-align: right; line-height: 1.3; }
+
+/* Full-mock start prompt: already-completed chapters */
+.full-mock-done-list { display: flex; flex-direction: column; gap: 8px; margin: 4px 0 13px; }
+.full-mock-done-row { display: flex; align-items: center; gap: 10px; border: 1px solid var(--line); border-radius: 12px; padding: 9px 11px; background: #fffdf8; }
+.full-mock-done-row.todo { background: #f7f4ec; border-style: dashed; }
+.full-mock-done-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; line-height: 1.3; }
+.full-mock-done-main strong { font-size: 12.5px; font-weight: 800; color: var(--ink); }
+.full-mock-done-main small { display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; color: var(--muted); }
+.full-mock-done-row.done .full-mock-done-main small svg { color: var(--good); }
+.full-mock-done-band { font-family: var(--serif); font-size: 24px; font-weight: 550; line-height: 1; min-width: 34px; text-align: right; }
+.full-mock-done-band.todo { font-family: var(--ui); font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.full-mock-done-row .recent-icon { width: 32px; height: 32px; border-radius: 9px; display: inline-flex; align-items: center; justify-content: center; flex: none; }

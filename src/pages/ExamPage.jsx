@@ -16,6 +16,10 @@ export default function ExamPage() {
   if (!test.availableSections.includes(section)) return <Navigate to={`/test/${test.id}`} replace />;
   const mockId = searchParams.get('mock') || null;
   if (test.mode === 'paper') {
+    // Cambridge 20/21 Reading uses the structured Cambridge-19-style layout.
+    if (section === 'reading' && test.reading?.structured) {
+      return <ReadingExam testId={test.id} test={test} mockId={mockId} book={book} />;
+    }
     return <PaperExam book={book} testId={test.id} test={test} mockId={mockId} section={section} />;
   }
   const props = { testId: test.id, test, mockId, book };

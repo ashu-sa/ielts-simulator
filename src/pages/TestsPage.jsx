@@ -4,19 +4,21 @@ import { ArrowRight, Clock3, Headphones, Play } from 'lucide-react';
 import { SectionIcon } from '../components/Icons.jsx';
 import { SECTION_META, SECTION_ORDER } from '../data/tests.js';
 import { useBook } from '../context/BookContext.jsx';
-import { getBestBySection, getMocks, startMock } from '../lib/storage.js';
+import { getBestBySection, getMocks } from '../lib/storage.js';
+import { useFullMockStart } from '../lib/useFullMockStart.js';
+import FullMockStartModal from '../components/FullMockStartModal.jsx';
 import { bandColor } from '../lib/format.js';
 import { mockNextPath } from '../lib/mockFlow.js';
 
 export default function TestsPage() {
   const navigate = useNavigate();
   const { book, info, meta: TEST_META, getTest } = useBook();
+  const { prompt: fullMockPrompt, requestFullMock, closePrompt, skipDone, retakeAll } = useFullMockStart(book, getTest);
   const best = useMemo(() => getBestBySection(book), [book]);
   const mocks = useMemo(() => getMocks(book), [book]);
 
   const launchMock = (testId) => {
-    const m = startMock(book, testId, getTest(testId)?.availableSections || SECTION_ORDER);
-    navigate(`/exam/listening/${testId}?mock=${m.mockId}`);
+    requestFullMock(testId);
   };
 
   return (
@@ -91,6 +93,8 @@ export default function TestsPage() {
           );
         })}
       </div>
+
+      <FullMockStartModal prompt={fullMockPrompt} onClose={closePrompt} onSkipDone={skipDone} onRetakeAll={retakeAll} />
     </div>
   );
 }

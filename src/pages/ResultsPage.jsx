@@ -61,7 +61,7 @@ export default function ResultsPage() {
           <div className="results-ring-copy">
             <div className="eyebrow">Best across all tests</div>
             <h2>{attempts.length === 0 ? 'Your first attempt starts here.' : overall == null ? 'Complete a section to unlock your profile.' : `You’re performing at ${getBandDescriptor(overall).toLowerCase()} level.`}</h2>
-            <p>{attempts.length === 0 ? 'Listening and Reading are marked instantly against the official answer key. Writing and Speaking use transparent practice estimates.' : `${SECTION_ORDER.filter((s) => bestBySection[s] != null).length} of 4 skills have a recorded band. The overall figure is the average of your best band in each skill.`}</p>
+            <p>{attempts.length === 0 ? 'Listening and Reading are marked instantly against the official answer key. Writing and Speaking use transparent practice estimates.' : `${SECTION_ORDER.filter((s) => bestBySection[s] != null).length} of 4 skills have a recorded band. The overall figure is the average of your best band in each skill. Completing every part of a section also adds a combined section band (shown as “from parts”).`}</p>
           </div>
           <div className="results-skill-bests">
             {SECTION_ORDER.map((s) => {

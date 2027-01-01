@@ -4,7 +4,9 @@ import { ArrowLeft, ArrowRight, CheckCircle2, Clock3, Layers3, Play, RefreshCw, 
 import { SectionIcon } from '../components/Icons.jsx';
 import { SECTION_META, SECTION_ORDER } from '../data/tests.js';
 import { useBook } from '../context/BookContext.jsx';
-import { clearSession, getActiveMockForTest, getBestBySection, getLatestBySection, getPartBest, loadSession, startMock } from '../lib/storage.js';
+import { clearSession, getActiveMockForTest, getBestBySection, getLatestBySection, getPartBest, getPartProgress, loadSession } from '../lib/storage.js';
+import { useFullMockStart } from '../lib/useFullMockStart.js';
+import FullMockStartModal from '../components/FullMockStartModal.jsx';
 import { bandColor, formatDateTime } from '../lib/format.js';
 import { partUnitLabel } from '../lib/labels.js';
 import { mockNextPath } from '../lib/mockFlow.js';
@@ -32,10 +34,12 @@ export default function TestPage() {
   const { testId } = useParams();
   const navigate = useNavigate();
   const { book, info, getTest } = useBook();
+  const { prompt: fullMockPrompt, requestFullMock, closePrompt, skipDone, retakeAll } = useFullMockStart(book, getTest);
   const test = getTest(testId);
   const best = useMemo(() => getBestBySection(book), [book]);
   const latest = useMemo(() => getLatestBySection(book), [book]);
   const partBest = useMemo(() => getPartBest(book), [book]);
+  const partProgress = useMemo(() => getPartProgress(book), [book]);
   const mock = useMemo(() => getActiveMockForTest(book, testId), [book, testId]);
   if (!test) {
     return (
@@ -65,8 +69,7 @@ export default function TestPage() {
       navigate(mockNextPath(activeMock));
       return;
     }
-    const m = startMock(book, test.id, test.availableSections);
-    navigate(`/exam/listening/${test.id}?mock=${m.mockId}`);
+    requestFullMock(test.id);
   };
 
   const restartSection = (section) => {
@@ -131,6 +134,9 @@ export default function TestPage() {
             const meta = SECTION_META[s];
             const b = found[s];
             const l = recent[s];
+            const pp = partProgress?.[test.id]?.[s];
+            const partDone = pp?.done || 0;
+            const partTotal = pp?.total || partCounts[s];
             const d = SECTION_DETAILS[s];
             const hasSession = !!sessions[s];
             const available = availableSections.includes(s);
@@ -157,7 +163,12 @@ export default function TestPage() {
                         <div className="band-pill" style={{ color: bandColor(b.band) }}><strong>{b.band.toFixed(1)}</strong><span>best</span></div>
                         {l && <small>last {l.band.toFixed(1)}</small>}
                       </>
+                    ) : partDone > 0 ? (
+                      <small className="not-tried">Parts {partDone}/{partTotal} done</small>
                     ) : <small className="not-tried">Not attempted yet</small>}
+                    {b && partDone > 0 && (
+                      <small className="parts-done-note">{pp?.allDone ? `All ${partTotal} parts done · combined ${pp.band?.toFixed(1)}${b.fromParts ? ' · from parts' : ''}` : `Parts ${partDone}/${partTotal} done`}</small>
+                    )}
                   </div>
                 </div>
                 <h3>{meta.label}</h3>
@@ -203,6 +214,8 @@ export default function TestPage() {
       <div className="test-footnote">
         <ShieldCheck size={15} /> All timers run on absolute deadlines. Listening audio shows a progress bar and allows play/pause, but never exposes back or forward controls.
       </div>
+
+      <FullMockStartModal prompt={fullMockPrompt} onClose={closePrompt} onSkipDone={skipDone} onRetakeAll={retakeAll} />
     </div>
   );
 }

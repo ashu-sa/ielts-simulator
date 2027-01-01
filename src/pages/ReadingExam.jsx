@@ -80,7 +80,7 @@ export default function ReadingExam({ testId, test, mockId, practicePassage = nu
         band: rawToBand('reading', scored.raw),
         results: scored.results,
         partBreakdown: getPartBreakdown('reading', test, answers),
-        readiness: readinessLabel(testId, 'reading', scored.raw),
+        readiness: book === 19 ? readinessLabel(testId, 'reading', scored.raw) : null,
         autoSubmitted: auto,
         mockId: mockId || null,
         durationSec: deadline ? Math.max(0, Math.round((Date.now() - (deadline - durationSec * 1000)) / 1000)) : null,

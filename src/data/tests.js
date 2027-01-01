@@ -4,6 +4,8 @@ import { WRITING } from './writing.js';
 import { SPEAKING } from './speaking.js';
 import { ANSWER_KEYS } from './answers.js';
 import { PAPER_BOOKS } from './paperBooks.js';
+import { PAPER_READING_PASSAGES } from './paperReadingPassages.js';
+import { PAPER_READING_QUESTIONS } from './paperReadingQuestions.js';
 
 export { ANSWER_KEYS };
 
@@ -110,7 +112,19 @@ export function getTest(id) {
 export function getTestByBook(book, id) {
   const b = Number(book);
   if (b === 19) return getTest(id);
-  return PAPER_BOOKS[b]?.books[Number(id)] || null;
+  const paper = PAPER_BOOKS[b]?.books[Number(id)] || null;
+  if (!paper) return null;
+  // Cambridge 20 & 21 Reading now uses structured passages + question groups
+  // (same layout as Cambridge 19: passage left, real question forms right).
+  const passages = PAPER_READING_PASSAGES[b]?.[id];
+  const groups = PAPER_READING_QUESTIONS[b]?.[id];
+  if (passages && groups) {
+    return {
+      ...paper,
+      reading: { ...paper.reading, structured: true, passages, groups },
+    };
+  }
+  return paper;
 }
 
 export function getAvailableSections(book, testId) {

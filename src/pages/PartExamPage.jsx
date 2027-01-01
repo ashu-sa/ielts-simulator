@@ -19,6 +19,9 @@ export default function PartExamPage() {
     return <Navigate to={test ? `/test/${test.id}` : '/part-mocks'} replace />;
   }
   if (test.mode === 'paper') {
+    if (section === 'reading' && test.reading?.structured) {
+      return <ReadingExam testId={test.id} test={test} mockId={null} practicePassage={n} book={book} />;
+    }
     return <PaperExam book={book} testId={test.id} test={test} mockId={null} section={section} practicePart={n} />;
   }
   const props = { testId: test.id, test, mockId: null, book };

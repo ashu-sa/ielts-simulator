@@ -9,7 +9,9 @@ import ProgressTracker from '../components/ProgressTracker.jsx';
 import { SectionIcon } from '../components/Icons.jsx';
 import { SECTION_META, SECTION_ORDER } from '../data/tests.js';
 import { useBook } from '../context/BookContext.jsx';
-import { getAttempts, getBestBySection, getMock, startMock } from '../lib/storage.js';
+import { getAttempts, getBestBySection, getMock } from '../lib/storage.js';
+import { useFullMockStart } from '../lib/useFullMockStart.js';
+import FullMockStartModal from '../components/FullMockStartModal.jsx';
 import { bandColor, formatClock, relativeDate } from '../lib/format.js';
 import { getBandDescriptor, overallBand } from '../lib/band.js';
 import { attemptLabel } from '../lib/labels.js';
@@ -32,6 +34,7 @@ const FLOW_DEFS = {
 export default function Dashboard() {
   const navigate = useNavigate();
   const { book, info, meta: TEST_META, getTest } = useBook();
+  const { prompt: fullMockPrompt, requestFullMock, closePrompt, skipDone, retakeAll } = useFullMockStart(book, getTest);
   const attempts = useMemo(() => getAttempts(book), [book]);
   const best = useMemo(() => getBestBySection(book), [book]);
   const mock = useMemo(() => getMock(book), [book]);
@@ -64,8 +67,7 @@ export default function Dashboard() {
       navigate(mockNextPath(activeMock));
       return;
     }
-    const m = startMock(book, nextTest, getTest(nextTest)?.availableSections || SECTION_ORDER);
-    navigate(`/exam/listening/${nextTest}?mock=${m.mockId}`);
+    requestFullMock(nextTest);
   };
 
   return (
@@ -224,6 +226,8 @@ export default function Dashboard() {
           <Link to="/resources" className="btn btn-outline btn-sm btn-block">Open study resources <ArrowRight size={15} /></Link>
         </aside>
       </section>
+
+      <FullMockStartModal prompt={fullMockPrompt} onClose={closePrompt} onSkipDone={skipDone} onRetakeAll={retakeAll} />
     </div>
   );
 }
