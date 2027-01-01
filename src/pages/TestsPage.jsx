@@ -6,6 +6,7 @@ import { SECTION_META, SECTION_ORDER } from '../data/tests.js';
 import { useBook } from '../context/BookContext.jsx';
 import { getBestBySection, getMocks, startMock } from '../lib/storage.js';
 import { bandColor } from '../lib/format.js';
+import { mockNextPath } from '../lib/mockFlow.js';
 
 export default function TestsPage() {
   const navigate = useNavigate();
@@ -54,7 +55,7 @@ export default function TestsPage() {
                     <span><Clock3 size={13} /> {available.length === 4 ? '4 sections · ≈ 2 h 45 min' : `${available.length} sections · ≈ 1 h 32 min`}</span>
                   </div>
                   {active ? (
-                    <Link to={`/exam/${active.next}/${meta.id}?mock=${active.mockId}`} className="btn btn-accent btn-sm">
+                    <Link to={mockNextPath(active)} className="btn btn-accent btn-sm">
                       Continue · {SECTION_META[active.next].label} <ArrowRight size={15} />
                     </Link>
                   ) : (

@@ -21,6 +21,7 @@ import ResultsPage from './pages/ResultsPage.jsx';
 import MockReport from './pages/MockReport.jsx';
 import ResourcesPage from './pages/ResourcesPage.jsx';
 import StickyNotesPage from './pages/StickyNotesPage.jsx';
+import MockBreakPage from './pages/MockBreakPage.jsx';
 
 const NAV = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
@@ -144,6 +145,7 @@ export default function App() {
       <ScrollToTop />
       <Routes>
         <Route path="/exam/:section/:testId" element={<ExamPage />} />
+        <Route path="/mock-break/:mockId" element={<MockBreakPage />} />
         <Route path="/part/:section/:testId/:partNo" element={<PartExamPage />} />
         <Route element={<AppShell />}>
           <Route path="/" element={<Dashboard />} />

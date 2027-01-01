@@ -11,6 +11,7 @@ import {
 } from '../lib/storage.js';
 import { bandColor, formatDateTime, relativeDate } from '../lib/format.js';
 import { overallBand } from '../lib/band.js';
+import { mockNextPath } from '../lib/mockFlow.js';
 import { attemptLabel, partUnitLabel } from '../lib/labels.js';
 
 const SPEAKING_STAGE_LABEL = {
@@ -145,7 +146,7 @@ export default function ProgressTracker({ showCompleted = true, limitCompleted =
                     </div>
                   </div>
                   <div className="tracker-actions">
-                    <Link to={`/exam/${next}/${mock.testId}?mock=${mock.mockId}`} className="btn btn-accent btn-sm"><Play size={13} fill="currentColor" /> Resume · {SECTION_META[next].label}</Link>
+                    <Link to={mockNextPath(mock)} className="btn btn-accent btn-sm"><Play size={13} fill="currentColor" /> Resume · {SECTION_META[next].label}</Link>
                     <button type="button" className="tracker-trash" onClick={() => discard(mock)} aria-label="Discard in-progress mock" title="Discard in-progress mock"><Trash2 size={15} /></button>
                   </div>
                 </div>

@@ -6,6 +6,7 @@ import Modal from '../components/Modal.jsx';
 import { SectionIcon } from '../components/Icons.jsx';
 import { SECTION_META, SECTION_ORDER, getTestByBook } from '../data/tests.js';
 import { deleteAttempt, getAttempt, getMockById, removeMock } from '../lib/storage.js';
+import { mockNextPath } from '../lib/mockFlow.js';
 import { bandColor, formatDate } from '../lib/format.js';
 import { getBandDescriptor, overallBand } from '../lib/band.js';
 
@@ -61,7 +62,7 @@ export default function MockReport() {
         <div className="empty-icon"><Clock3 size={26} /></div>
         <h2>Your {isFull ? 'full ' : ''}mock is still in progress</h2>
         <p>{completeCount} of {sections.length} sections complete. {next ? `Next up: ${SECTION_META[next].label}.` : ''}</p>
-        {next && <Link to={`/exam/${next}/${mock.testId}?mock=${mock.mockId}`} className="btn btn-accent">Continue to {SECTION_META[next].label} <ArrowRight size={16} /></Link>}
+        {next && <Link to={mockNextPath(mock)} className="btn btn-accent">Sticky-note break → {SECTION_META[next].label} <ArrowRight size={16} /></Link>}
         <Link to={`/test/${mock.testId}`} className="btn btn-outline">Back to Test {mock.testId}</Link>
       </div>
     );

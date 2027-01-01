@@ -175,6 +175,18 @@ node scripts/build-ota.mjs
 
 Start a full mock from the Dashboard, Practice Tests page, a test page or the custom builder. A full mock runs Listening → Reading → Writing → Speaking; a custom mock runs only the selected sections in that order. Each completed section unlocks the next, and the final report shows the section bands, the overall mean (of four sections, or of the selected sections), and where to focus next.
 
+### Mock-only sticky-note break (full mock & part mock)
+
+Between sections of a **full mock** or a multi-section **part/custom mock**, continuing to the next section goes through a mock-only break (`/#/mock-break/:mockId`) — a feature that exists only in mock practice:
+
+- Clearly labelled **“Mock-only break · not in the real exam”**: the page explains that the real IELTS exam has **no break, no extra thinking time and no sticky-note preview** between sections.
+- Gives **2 minutes of extra time** (`MOCK_BREAK_SECONDS = 120`) with a live countdown and progress bar, plus **Move to X now** and **Back to results** buttons.
+- Shows the relevant **sticky notes for the upcoming section** (overview + part tabs, the same sticky notes used on exam intro screens) so you can skim them before moving on.
+- When the timer reaches 00:00 it automatically moves to the next section’s start screen. It does **not** auto-start the exam timer/audio — you still press Start there.
+- The result-page banner says **“Sticky-note break → Reading”** (and explains the break is mock-only); the same break is used from a completed part-mock result, a partially complete mock report and the Dashboard/Part mocks tracker **Resume** link when the next section has not been started yet.
+- No break before the first section and no break after the final section (the final result links to the mock report). If the next section already has a saved in-progress session, Resume skips the break and goes straight to that section. Complete mocks redirect from the break URL to the mock report.
+- Back stack: after “Move now” (or auto-advance) the next section replaces the break page in history, so Back returns to the previous section’s result.
+
 ### Marking and band scores
 
 - Listening and Reading are marked automatically against the official **Cambridge IELTS 19 Academic answer key** (pp. 120–127).
@@ -317,13 +329,14 @@ src/
     nativeBack.js  Android back button → close overlay / in-app history / minimize at root
     backHandlers.js  overlay close-handler stack used by Modal and nativeBack
     readingCopy.js in-app clipboard, answer cleaning, paste insertion, drag/drop helpers
+    mockFlow.js    mock-only break timing + next-section path logic (break vs direct resume)
     hooks.js       deadline countdown + tick hook
   context/         BookContext (selected Cambridge number)
   components/      exam intro (+ pre-exam sticky notes), top bar, book switcher, progress tracker, sticky notes,
                    question renderer, band ring, modal, update notice
   pages/           Dashboard, Tests, Test, Listening/Reading/Writing/Speaking exams (full + single-part modes),
                    PartMocksPage (single-section & custom mocks + part hub), PartExamPage, PartResult,
-                   PaperExam (Cambridge 20/21), results, mock report, resources, StickyNotesPage
+                   PaperExam (Cambridge 20/21), MockBreakPage, results, mock report, resources, StickyNotesPage
 public/
   audio/           Cambridge 19/20/21 recordings (test1-part1…, c20/, c21/)
   papers/          original Cambridge 20 & 21 exam pages, answer keys and sample Writing pages

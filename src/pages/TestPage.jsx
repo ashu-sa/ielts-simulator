@@ -7,6 +7,7 @@ import { useBook } from '../context/BookContext.jsx';
 import { clearSession, getActiveMockForTest, getBestBySection, getLatestBySection, getPartBest, loadSession, startMock } from '../lib/storage.js';
 import { bandColor, formatDateTime } from '../lib/format.js';
 import { partUnitLabel } from '../lib/labels.js';
+import { mockNextPath } from '../lib/mockFlow.js';
 
 const SECTION_DETAILS = {
   listening: {
@@ -61,7 +62,7 @@ export default function TestPage() {
 
   const startFullMock = () => {
     if (activeMock) {
-      navigate(`/exam/${activeMock.next}/${test.id}?mock=${activeMock.mockId}`);
+      navigate(mockNextPath(activeMock));
       return;
     }
     const m = startMock(book, test.id, test.availableSections);

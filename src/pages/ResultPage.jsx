@@ -13,6 +13,7 @@ import { getBandDescriptor, overallBand } from '../lib/band.js';
 import { SECTION_META, SECTION_ORDER } from '../data/tests.js';
 import { CRITERIA_SHORT } from '../lib/labels.js';
 import PartResult from './PartResult.jsx';
+import { mockNextPath } from '../lib/mockFlow.js';
 
 const SECTION_ICON = { listening: Headphones, reading: BookOpen, writing: PenLine, speaking: Mic };
 
@@ -51,9 +52,9 @@ function MockBanner({ attempt, testId }) {
       <div className="mock-banner-icon"><Clock3 size={20} /></div>
       <div>
         <strong>{isFull ? 'Full mock' : 'Part mock'} · section {idx + 1} of {selected.length} saved</strong>
-        <span>Keep the exam conditions going. {doneCount} of {selected.length} selected sections done — next is {nextMeta.label} ({nextMeta.durationLabel}).</span>
+        <span>Keep the exam conditions going. {doneCount} of {selected.length} selected sections done — next is {nextMeta.label} ({nextMeta.durationLabel}). You’ll get a mock-only 2-minute sticky-note break first — it doesn’t appear in the real exam.</span>
       </div>
-      <Link to={`/exam/${next}/${testId}?mock=${mock.mockId}`} className="btn btn-accent btn-sm">Continue to {nextMeta.label} <ArrowRight size={16} /></Link>
+      <Link to={mockNextPath(mock)} className="btn btn-accent btn-sm">Sticky-note break → {nextMeta.label} <ArrowRight size={16} /></Link>
     </div>
   );
 }

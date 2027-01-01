@@ -13,6 +13,7 @@ import { getAttempts, getBestBySection, getMock, startMock } from '../lib/storag
 import { bandColor, formatClock, relativeDate } from '../lib/format.js';
 import { getBandDescriptor, overallBand } from '../lib/band.js';
 import { attemptLabel } from '../lib/labels.js';
+import { mockNextPath } from '../lib/mockFlow.js';
 
 function greeting() {
   const h = new Date().getHours();
@@ -60,7 +61,7 @@ export default function Dashboard() {
 
   const launchMock = () => {
     if (activeMock) {
-      navigate(`/exam/${activeMock.next}/${activeMock.testId}?mock=${activeMock.mockId}`);
+      navigate(mockNextPath(activeMock));
       return;
     }
     const m = startMock(book, nextTest, getTest(nextTest)?.availableSections || SECTION_ORDER);
