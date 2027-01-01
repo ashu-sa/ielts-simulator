@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { HashRouter, Link, NavLink, Outlet, Route, Routes, useLocation } from 'react-router-dom';
+import { HashRouter, Link, Navigate, NavLink, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import {
   BookOpenCheck, ChartNoAxesColumnIncreasing, Layers3, LayoutDashboard, ShieldCheck, Sparkles, StickyNote,
 } from 'lucide-react';
@@ -20,16 +20,21 @@ import ResultPage from './pages/ResultPage.jsx';
 import ResultsPage from './pages/ResultsPage.jsx';
 import MockReport from './pages/MockReport.jsx';
 import ResourcesPage from './pages/ResourcesPage.jsx';
-import FlashcardsPage from './pages/FlashcardsPage.jsx';
+import StickyNotesPage from './pages/StickyNotesPage.jsx';
 
 const NAV = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
   { to: '/tests', label: 'Practice tests', icon: BookOpenCheck },
   { to: '/part-mocks', label: 'Part mocks', icon: Layers3 },
-  { to: '/flashcards', label: 'Flashcards', icon: StickyNote },
+  { to: '/notes', label: 'Sticky notes', icon: StickyNote },
   { to: '/results', label: 'Results', icon: ChartNoAxesColumnIncreasing },
   { to: '/resources', label: 'Study resources', icon: Sparkles },
 ];
+
+function LegacyFlashcardsRedirect() {
+  const { search } = useLocation();
+  return <Navigate to={`/notes${search}`} replace />;
+}
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -48,7 +53,7 @@ function AppShell() {
     '/': 'Dashboard',
     '/tests': 'Practice tests',
     '/part-mocks': 'Part mocks & part practice',
-    '/flashcards': 'Flashcards & tips',
+    '/notes': 'Sticky notes & tips',
     '/results': 'Results',
     '/resources': 'Study resources',
   };
@@ -149,7 +154,8 @@ export default function App() {
           <Route path="/results" element={<ResultsPage />} />
           <Route path="/mock-report/:mockId" element={<MockReport />} />
           <Route path="/resources" element={<ResourcesPage />} />
-          <Route path="/flashcards" element={<FlashcardsPage />} />
+          <Route path="/notes" element={<StickyNotesPage />} />
+          <Route path="/flashcards" element={<LegacyFlashcardsRedirect />} />
           <Route path="*" element={<div className="empty-state"><h2>Page not found</h2><Link to="/" className="btn btn-primary">Back to dashboard</Link></div>} />
         </Route>
       </Routes>

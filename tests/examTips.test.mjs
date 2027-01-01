@@ -26,7 +26,7 @@ const allDecks = () => {
   return decks;
 };
 
-test('every section and every part has sticky notes and flashcards', () => {
+test('sticky notes exist for every section and every part, with no flashcard decks left', () => {
   assert.deepEqual(TIPS_SECTION_ORDER, ['listening', 'reading', 'writing', 'speaking', 'vocabulary']);
   assert.equal(VIDEO_TIPS_SOURCE.videoId, 'xGtKdsVxV8A');
   for (const section of TIPS_SECTION_ORDER) {
@@ -34,39 +34,18 @@ test('every section and every part has sticky notes and flashcards', () => {
     const vocab = section === 'vocabulary';
     assert.ok(sec, `missing ${section}`);
     assert.ok(sec.overview.notes.length >= 6, `${section} overview needs notes`);
-    assert.ok(sec.overview.cards.length >= (vocab ? 6 : 8), `${section} overview needs cards`);
+    assert.equal('cards' in sec.overview, false, `${section} overview should not contain cards`);
     assert.deepEqual(Object.keys(sec.parts).sort(), [...EXPECTED_PARTS[section]].sort());
     for (const partKey of EXPECTED_PARTS[section]) {
       const part = sec.parts[partKey];
       assert.ok(part.label, `${section} part ${partKey} label`);
       assert.ok(part.notes.length >= (vocab ? 3 : 6), `${section} part ${partKey} needs notes`);
-      assert.ok(part.cards.length >= (vocab ? 4 : 8), `${section} part ${partKey} needs cards`);
+      assert.equal('cards' in part, false, `${section} part ${partKey} should not contain cards`);
     }
   }
 });
 
-test('preparation guide sticky notes are present across every section', () => {
-  for (const section of TIPS_SECTION_ORDER) {
-    const sec = EXAM_TIPS[section];
-    const guideNotes = sec.overview.notes.filter((n) => n.source === 'guide');
-    const guideCards = sec.overview.cards.filter((c) => c.source === 'guide');
-    assert.ok(guideNotes.length + guideCards.length > 0, `${section} is missing preparation-guide items`);
-    const all = [sec.overview, ...Object.values(sec.parts)];
-    for (const deck of all) {
-      for (const item of [...deck.notes, ...deck.cards]) {
-        if (item.source === 'guide') {
-          assert.match(item.ref, /^Guide · Slide \d+$/, `guide ref ${item.id}: ${item.ref}`);
-          const slide = Number(item.ref.replace('Guide · Slide ', ''));
-          assert.ok(slide >= 3 && slide <= 237, `guide slide out of range ${item.id}: ${slide}`);
-        }
-      }
-    }
-  }
-  const totalGuideItems = allDecks().reduce((sum, { deck }) => sum + [...deck.notes, ...deck.cards].filter((x) => x.source === 'guide').length, 0);
-  assert.ok(totalGuideItems > 150, `expected comprehensive guide coverage, got ${totalGuideItems}`);
-});
-
-test('flashcard and note ids are unique, well-formed and sources/kinds are valid', () => {
+test('sticky note ids are unique and fields are valid', () => {
   const ids = new Set();
   for (const { name, deck } of allDecks()) {
     for (const note of deck.notes) {
@@ -77,43 +56,60 @@ test('flashcard and note ids are unique, well-formed and sources/kinds are valid
       assert.ok(KINDS.has(note.kind), `note kind ${note.id}: ${note.kind}`);
       assert.ok(SOURCES.has(note.source), `note source ${note.id}: ${note.source}`);
     }
-    for (const card of deck.cards) {
-      assert.ok(card.id && !ids.has(card.id), `duplicate/missing id ${card.id} in ${name}`);
-      ids.add(card.id);
-      assert.ok(card.front.trim().length > 0, `card front ${card.id}`);
-      assert.ok(card.back.trim().length > 0, `card back ${card.id}`);
-      assert.ok(KINDS.has(card.kind), `card kind ${card.id}: ${card.kind}`);
-      assert.ok(SOURCES.has(card.source), `card source ${card.id}: ${card.source}`);
-    }
   }
-  assert.ok(ids.size > 500, 'expected a comprehensive deck');
+  assert.ok(ids.size >= 280, `expected a comprehensive notes deck, got ${ids.size}`);
 });
 
-test('video timestamps referenced by cards/notes exist within the video length', () => {
+test('preparation guide sticky notes are present across every section with valid slide references', () => {
+  for (const section of TIPS_SECTION_ORDER) {
+    const sec = EXAM_TIPS[section];
+    const guideNotes = sec.overview.notes.filter((n) => n.source === 'guide');
+    assert.ok(guideNotes.length > 0, `${section} is missing preparation-guide items`);
+    for (const deck of [sec.overview, ...Object.values(sec.parts)]) {
+      for (const note of deck.notes) {
+        if (note.source === 'guide') {
+          assert.match(note.ref, /^Guide · Slide \d+$/, `guide ref ${note.id}: ${note.ref}`);
+          const slide = Number(note.ref.replace('Guide · Slide ', ''));
+          assert.ok(slide >= 3 && slide <= 237, `guide slide out of range ${note.id}: ${slide}`);
+        }
+      }
+    }
+  }
+  const totalGuideNotes = allDecks().reduce(
+    (sum, { deck }) => sum + deck.notes.filter((n) => n.source === 'guide').length,
+    0,
+  );
+  assert.ok(totalGuideNotes >= 110, `expected comprehensive guide coverage, got ${totalGuideNotes}`);
+});
+
+test('video timestamps referenced by notes exist within the video length', () => {
   const maxSeconds = 11 * 3600 + 24 * 60 + 26; // video length 11:24:26
   for (const { name, deck } of allDecks()) {
-    for (const item of [...deck.notes, ...deck.cards]) {
-      const match = String(item.ref || '').match(/(\d\d):(\d\d):(\d\d)/);
+    for (const note of deck.notes) {
+      const match = String(note.ref || '').match(/(\d\d):(\d\d):(\d\d)/);
       if (match) {
         const seconds = Number(match[1]) * 3600 + Number(match[2]) * 60 + Number(match[3]);
-        assert.ok(seconds <= maxSeconds, `ref out of range ${item.id} (${name}): ${item.ref}`);
-        const url = videoTimeUrl(item.ref);
-        assert.ok(url.startsWith('https://youtu.be/xGtKdsVxV8A?t='), `videoTimeUrl ${item.id}`);
+        assert.ok(seconds <= maxSeconds, `ref out of range ${note.id} (${name}): ${note.ref}`);
+        const url = videoTimeUrl(note.ref);
+        assert.ok(url.startsWith('https://youtu.be/xGtKdsVxV8A?t='), `videoTimeUrl ${note.id}`);
       }
-      if (item.source === 'exam-essentials') {
-        assert.ok(item.ref === '' || !/\d\d:\d\d:\d\d/.test(item.ref), `exam-essentials must not cite a video timestamp: ${item.id}`);
+      if (note.source === 'exam-essentials') {
+        assert.ok(note.ref === '' || !/\d\d:\d\d:\d\d/.test(note.ref), `exam-essentials must not cite a video timestamp: ${note.id}`);
       }
     }
   }
 });
 
-test('Writing Task 1 is clearly marked as exam essentials, not attributed to the video', () => {
+test('Writing Task 1 is marked as exam essentials, not attributed to the video or guide', () => {
   const task1 = EXAM_TIPS.writing.parts['1'];
+  const task2 = EXAM_TIPS.writing.parts['2'];
   assert.equal(task1.coverage, 'exam-essentials');
-  for (const item of [...task1.notes, ...task1.cards]) {
-    assert.equal(item.source, 'exam-essentials', `${item.id} should be exam-essentials`);
+  for (const note of task1.notes) {
+    assert.equal(note.source, 'exam-essentials', `${note.id} should be exam-essentials`);
   }
-  assert.equal(EXAM_TIPS.writing.parts['2'].coverage, 'mixed');
+  assert.equal(task2.coverage, 'mixed');
+  assert.ok(task2.notes.some((n) => n.source === 'video'), 'Task 2 should retain video notes');
+  assert.ok(task2.notes.some((n) => n.source === 'guide'), 'Task 2 should include guide notes');
 });
 
 test('pre-exam helpers return section overview and the requested part', () => {

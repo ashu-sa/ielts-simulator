@@ -98,8 +98,8 @@ export default function IntroStickyNotes({ section, part = null }) {
   const selectedKey = part != null ? String(part) : tab;
   const showingPart = selectedKey !== 'overview' ? data.parts?.[selectedKey] || null : null;
   const notes = showingPart?.notes?.length ? showingPart.notes : data.overview?.notes || [];
-  const flashPart = part != null ? String(part) : showingPart ? selectedKey : null;
-  const flashHref = `/flashcards?section=${section}${flashPart ? `&part=${flashPart}` : ''}`;
+  const notesPart = part != null ? String(part) : showingPart ? selectedKey : null;
+  const notesHref = `/notes?section=${section}${notesPart ? `&part=${notesPart}` : ''}`;
   const partLabel = showingPart?.label || (part != null ? `Part ${part}` : null);
   const heading = partLabel ? `${data.label} · ${partLabel}` : `${data.label} — exam essentials`;
 
@@ -110,8 +110,8 @@ export default function IntroStickyNotes({ section, part = null }) {
           <div className="eyebrow"><StickyNote size={14} /> Sticky notes · quick tips before you start</div>
           <h2>{heading}</h2>
         </div>
-        <Link to={flashHref} className="intro-tips-link">
-          Open flashcards <ArrowRight size={15} />
+        <Link to={notesHref} className="intro-tips-link">
+          Open all sticky notes <ArrowRight size={15} />
         </Link>
       </div>
 
