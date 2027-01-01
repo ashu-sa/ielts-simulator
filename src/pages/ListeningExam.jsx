@@ -352,6 +352,8 @@ export default function ListeningExam({ testId, test, mockId, practicePart = nul
           resume={saved ? (isPart ? `You have Part ${practicePart} practice in progress. Resume to continue.` : `You have an exam in progress (Part ${(saved.partIndex ?? 0) + 1}). Resume to continue.`) : null}
           onStart={saved ? resumeFromIntro : start}
           startLabel={isPart ? `Start Part ${practicePart} practice` : 'Start Listening test'}
+          tipsSection="listening"
+          tipsPart={isPart ? practicePart : null}
         />
       ) : (
         <>

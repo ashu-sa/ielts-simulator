@@ -1,7 +1,7 @@
 import React, { useEffect } from 'react';
 import { HashRouter, Link, NavLink, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import {
-  BookOpenCheck, ChartNoAxesColumnIncreasing, Layers3, LayoutDashboard, ShieldCheck, Sparkles,
+  BookOpenCheck, ChartNoAxesColumnIncreasing, Layers3, LayoutDashboard, ShieldCheck, Sparkles, StickyNote,
 } from 'lucide-react';
 import BookSwitcher from './components/BookSwitcher.jsx';
 import UpdateNotice from './components/UpdateNotice.jsx';
@@ -20,11 +20,13 @@ import ResultPage from './pages/ResultPage.jsx';
 import ResultsPage from './pages/ResultsPage.jsx';
 import MockReport from './pages/MockReport.jsx';
 import ResourcesPage from './pages/ResourcesPage.jsx';
+import FlashcardsPage from './pages/FlashcardsPage.jsx';
 
 const NAV = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
   { to: '/tests', label: 'Practice tests', icon: BookOpenCheck },
   { to: '/part-mocks', label: 'Part mocks', icon: Layers3 },
+  { to: '/flashcards', label: 'Flashcards', icon: StickyNote },
   { to: '/results', label: 'Results', icon: ChartNoAxesColumnIncreasing },
   { to: '/resources', label: 'Study resources', icon: Sparkles },
 ];
@@ -46,6 +48,7 @@ function AppShell() {
     '/': 'Dashboard',
     '/tests': 'Practice tests',
     '/part-mocks': 'Part mocks & part practice',
+    '/flashcards': 'Flashcards & tips',
     '/results': 'Results',
     '/resources': 'Study resources',
   };
@@ -146,6 +149,7 @@ export default function App() {
           <Route path="/results" element={<ResultsPage />} />
           <Route path="/mock-report/:mockId" element={<MockReport />} />
           <Route path="/resources" element={<ResourcesPage />} />
+          <Route path="/flashcards" element={<FlashcardsPage />} />
           <Route path="*" element={<div className="empty-state"><h2>Page not found</h2><Link to="/" className="btn btn-primary">Back to dashboard</Link></div>} />
         </Route>
       </Routes>

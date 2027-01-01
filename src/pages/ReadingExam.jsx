@@ -155,6 +155,8 @@ export default function ReadingExam({ testId, test, mockId, practicePassage = nu
         onStart={start}
         startLabel={isPart ? `Start Passage ${partNo} practice` : 'Start Reading test'}
         tone="paper"
+        tipsSection="reading"
+        tipsPart={isPart ? partNo : null}
       />
     );
   }

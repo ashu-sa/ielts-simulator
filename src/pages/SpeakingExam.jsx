@@ -339,6 +339,8 @@ export default function SpeakingExam({ testId, test, mockId, practicePart = null
         rules={introProps.rules}
         onStart={startExam}
         startLabel={isPart ? `Start Part ${partNo} practice` : 'Start Speaking test'}
+        tipsSection="speaking"
+        tipsPart={isPart ? partNo : null}
       />
     );
   }

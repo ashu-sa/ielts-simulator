@@ -408,6 +408,8 @@ function PaperListeningExam({ book, testId, test, mockId, practicePart }) {
             resume={saved ? `You have ${isPart ? `Part ${practicePart}` : 'this Listening paper'} in progress. Resume to continue.` : null}
             onStart={saved ? resumeFromIntro : start}
             startLabel={isPart ? `Start Part ${practicePart} practice` : 'Start Listening test'}
+            tipsSection="listening"
+            tipsPart={isPart ? practicePart : null}
           />
       ) : (
         <>
@@ -587,6 +589,8 @@ function PaperReadingExam({ book, testId, test, mockId, practicePart }) {
         ]}
         onStart={start}
         startLabel={isPart ? `Start Passage ${practicePart} practice` : 'Start Reading test'}
+        tipsSection="reading"
+        tipsPart={isPart ? practicePart : null}
       />
     );
   }
@@ -772,6 +776,8 @@ function PaperWritingExam({ book, testId, test, mockId, practiceTask }) {
         ]}
         onStart={start}
         startLabel={isPart ? `Start Task ${partNo} practice` : 'Start Writing test'}
+        tipsSection="writing"
+        tipsPart={isPart ? partNo : null}
       />
     );
   }

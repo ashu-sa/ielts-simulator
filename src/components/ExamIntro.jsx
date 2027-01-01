@@ -1,8 +1,9 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Clock3, ShieldCheck, Volume2 } from 'lucide-react';
+import IntroStickyNotes from './StickyNotes.jsx';
 
-export default function ExamIntro({ testId, test, sectionLabel, eyebrow, title, intro, duration, rules, onStart, resume, startLabel = 'Start now', icon: Icon, tone = 'forest' }) {
+export default function ExamIntro({ testId, test, sectionLabel, eyebrow, title, intro, duration, rules, onStart, resume, startLabel = 'Start now', icon: Icon, tone = 'forest', tipsSection = null, tipsPart = null }) {
   return (
     <div className={`intro-screen tone-${tone}`}>
       <div className="intro-top">
@@ -41,6 +42,7 @@ export default function ExamIntro({ testId, test, sectionLabel, eyebrow, title, 
           </div>
         </div>
       </div>
+      {tipsSection && <IntroStickyNotes section={tipsSection} part={tipsPart} />}
       <p className="intro-foot">Cambridge IELTS {test.book || 19} Academic · {sectionLabel} practice</p>
     </div>
   );

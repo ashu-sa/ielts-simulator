@@ -18,5 +18,5 @@ export default defineConfig({
     __APP_BUILD_ID__: JSON.stringify(buildId),
   },
   server: { host: '0.0.0.0', port: 5173 },
-  build: { chunkSizeWarningLimit: 900 },
+  build: { chunkSizeWarningLimit: 1200 },
 });

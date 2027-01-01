@@ -216,6 +216,21 @@ All 8 official sample Writing answers with examiner comments from the book are a
 - Every Speaking prompt from all four tests.
 - Plain-English exam format guide and a clear “what's official vs estimated” section.
 
+### Exam tips & flashcards — from the video
+
+The **Flashcards** page in the sidebar distils the YouTube video **“IELTS 2027 Complete 11 Hour Course” by IELTS Advantage** (video ID `xGtKdsVxV8A`, 11 h 24 m) into revision material for every section and every part.
+
+- **Coverage:** 169 sticky-note tips + 207 flashcards — Listening (overview + Parts 1–4), Reading (overview + Passages 1–3), Writing (overview + Task 1, Task 2), Speaking (overview + Parts 1–3).
+- **Sticky notes** are colour-coded by kind (strategy, trap, timing, language, structure, checklist, mindset) and carry the source video timestamp (e.g. `04:26:35 · Part 2 Strategy`) where grounded in the video.
+- **Flashcards** for every section/part: flip on tap or Space, Previous/Next, Shuffle, keyboard arrows, **Still learning / Got it** marking with saved progress and per-deck reset, plus a **Show all cards as a list** view for quick revision.
+- **Before every exam or part starts**, the exam intro screen shows the relevant sticky notes:
+  - part practice → sticky notes for that exact part (e.g. Listening Part 1, Speaking Part 2, Writing Task 1);
+  - full section → overview sticky notes plus tabs for each part so nothing is skipped;
+  - an **Open flashcards** link jumps straight to that section/part in the Flashcards page.
+- **Honest sourcing:** the video covers Task 2 essay writing in depth, Speaking Parts 1–3, Reading principles/skills/strategy and Listening fundamentals. **Writing Task 1 is not covered in the video**, so its cards/notes are clearly marked “Exam essentials”; Reading/Listening part-specific notes are marked “Applied from the video” or “A mix of tips from the video and standard exam essentials”. Paper-test 10-minute transfer advice is adapted to this app’s 2-minute locked review where relevant.
+
+Data lives in `src/data/examTips.js`; the Flashcards page is `src/pages/FlashcardsPage.jsx`; sticky-note rendering and pre-exam notes are in `src/components/StickyNotes.jsx` (used by `ExamIntro.jsx`).
+
 ## Android back button & backstack
 
 The app now handles the Android system back button and back gesture properly (in the web version, the browser’s own Back button works as usual):
@@ -276,6 +291,7 @@ src/
     answers.js     official Cambridge 19 Listening & Reading answer keys
     paperBooks.js  Cambridge 20 & 21 page ranges, official keys, writing/speaking data
     paperReadingText.js  selectable reading-passage text extracted from the Cambridge 20 & 21 PDFs
+    examTips.js    sticky-note tips + flashcards for every section/part (from the video)
     tests.js       book registry + Cambridge 19 structured tests
   lib/
     scoring.js     normalisation, alternatives, multi-letter scoring
@@ -290,10 +306,11 @@ src/
     readingCopy.js in-app clipboard, answer cleaning, paste insertion, drag/drop helpers
     hooks.js       deadline countdown + tick hook
   context/         BookContext (selected Cambridge number)
-  components/      exam intro, top bar, book switcher, progress tracker, question renderer, band ring, modal, update notice
+  components/      exam intro (+ pre-exam sticky notes), top bar, book switcher, progress tracker, sticky notes,
+                   question renderer, band ring, modal, update notice
   pages/           Dashboard, Tests, Test, Listening/Reading/Writing/Speaking exams (full + single-part modes),
                    PartMocksPage (single-section & custom mocks + part hub), PartExamPage, PartResult,
-                   PaperExam (Cambridge 20/21), results, mock report, resources
+                   PaperExam (Cambridge 20/21), results, mock report, resources, FlashcardsPage
 public/
   audio/           Cambridge 19/20/21 recordings (test1-part1…, c20/, c21/)
   papers/          original Cambridge 20 & 21 exam pages, answer keys and sample Writing pages

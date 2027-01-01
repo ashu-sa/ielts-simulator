@@ -131,6 +131,8 @@ export default function WritingExam({ testId, test, mockId, practiceTask = null,
         resume={saved ? `You have this Writing ${isPart ? 'task' : 'test'} in progress. Resume to continue.` : null}
         onStart={start}
         startLabel={isPart ? `Start Task ${partNo} practice` : 'Start Writing test'}
+        tipsSection="writing"
+        tipsPart={isPart ? partNo : null}
       />
     );
   }
