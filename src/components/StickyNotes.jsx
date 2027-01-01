@@ -14,9 +14,10 @@ const KIND_LABEL = {
 };
 
 const SOURCE_BADGE = {
+  guide: 'From the guide',
   applied: 'Applied from the video',
   'exam-essentials': 'Exam essential',
-  mixed: 'Video + essentials',
+  mixed: 'Video + guide',
 };
 
 export function StickyNoteCard({ note, index = 0 }) {
@@ -56,12 +57,15 @@ export function coverageMessage(coverage, label) {
   if (!coverage || coverage === 'video') return '';
   const name = label || 'this part';
   if (coverage === 'exam-essentials') {
-    return `${name} is not covered in the source video — these sticky notes are standard IELTS ${name} exam essentials.`;
+    return `${name} is not covered in the source video or the preparation guide — these sticky notes are standard IELTS ${name} exam essentials.`;
   }
   if (coverage === 'applied') {
-    return `These tips apply the video’s strategies specifically to ${name}.`;
+    return `These tips apply the source strategies specifically to ${name}.`;
   }
-  return `A mix of tips from the video and standard ${name} exam essentials.`;
+  if (coverage === 'guide') {
+    return `These sticky notes come from “The Complete IELTS Preparation Guide” (PDF).`;
+  }
+  return `A mix of tips from the video, the preparation guide and exam-essentials items where marked.`;
 }
 
 export function CoverageNote({ coverage, label }) {

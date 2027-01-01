@@ -216,20 +216,32 @@ All 8 official sample Writing answers with examiner comments from the book are a
 - Every Speaking prompt from all four tests.
 - Plain-English exam format guide and a clear “what's official vs estimated” section.
 
-### Exam tips & flashcards — from the video
+### Exam tips & flashcards — from the video + preparation guide
 
-The **Flashcards** page in the sidebar distils the YouTube video **“IELTS 2027 Complete 11 Hour Course” by IELTS Advantage** (video ID `xGtKdsVxV8A`, 11 h 24 m) into revision material for every section and every part.
+The **Flashcards** page in the sidebar distils two sources into revision material for every section and every part:
 
-- **Coverage:** 169 sticky-note tips + 207 flashcards — Listening (overview + Parts 1–4), Reading (overview + Passages 1–3), Writing (overview + Task 1, Task 2), Speaking (overview + Parts 1–3).
-- **Sticky notes** are colour-coded by kind (strategy, trap, timing, language, structure, checklist, mindset) and carry the source video timestamp (e.g. `04:26:35 · Part 2 Strategy`) where grounded in the video.
+1. **YouTube video:** “IELTS 2027 Complete 11 Hour Course” by IELTS Advantage (video ID `xGtKdsVxV8A`, 11 h 24 m) — transcript analysed chapter by chapter.
+2. **PDF guide:** “The Complete IELTS Preparation Guide” (237 slides, `The-Complete-IELTS-Preparation-Guide.pdf`) — all slides analysed, including OCR of the visual essay-structure slides.
+
+**Contents:** **286 sticky-note tips + 340 flashcards (626 items)** — 250 of them from the PDF guide:
+
+| Section | Sticky notes | Flashcards | Covers |
+|---|---|---|---|
+| Listening | 84 | 95 | overview + Parts 1–4 (guide: 3 game changers, exam-condition practice, mistake analysis, prediction, all 8 A-to-Z question types, map language, numbers/letters/dates, signposting, connected speech, answer sheet) |
+| Reading | 65 | 86 | overview + Passages 1–3 (guide: myths, five-level pyramid, five skills, close reading, matching-headings 6-step method, all 12 A-to-Z question-type strategies) |
+| Writing | 53 | 66 | overview + Task 1 / Task 2 (guide: Task 2 Crash Course 9-step framework, Birthday Cake paragraph strategy, question types, Structures Guide for all essay types) |
+| Speaking | 63 | 74 | overview + Parts 1–3 (guide: 5 principles, marking criteria, pitfalls, real-vocabulary method, part-by-part strategies) |
+| Vocabulary | 21 | 19 | overview + Read & Listen / Record / Review (from the guide’s Vocabulary Improvement Plan) |
+
+- **Sticky notes** are colour-coded by kind (strategy, trap, timing, language, structure, checklist, mindset). Every note/card shows its source: a video timestamp (e.g. `04:26:35 · Part 2 Strategy`), a guide slide number (e.g. `Guide · Slide 235`) or an **Exam essential** badge where neither source covers the point.
 - **Flashcards** for every section/part: flip on tap or Space, Previous/Next, Shuffle, keyboard arrows, **Still learning / Got it** marking with saved progress and per-deck reset, plus a **Show all cards as a list** view for quick revision.
 - **Before every exam or part starts**, the exam intro screen shows the relevant sticky notes:
   - part practice → sticky notes for that exact part (e.g. Listening Part 1, Speaking Part 2, Writing Task 1);
   - full section → overview sticky notes plus tabs for each part so nothing is skipped;
-  - an **Open flashcards** link jumps straight to that section/part in the Flashcards page.
-- **Honest sourcing:** the video covers Task 2 essay writing in depth, Speaking Parts 1–3, Reading principles/skills/strategy and Listening fundamentals. **Writing Task 1 is not covered in the video**, so its cards/notes are clearly marked “Exam essentials”; Reading/Listening part-specific notes are marked “Applied from the video” or “A mix of tips from the video and standard exam essentials”. Paper-test 10-minute transfer advice is adapted to this app’s 2-minute locked review where relevant.
+  - a **Sticky notes below ↓** chip scrolls straight to them, and **Open flashcards** jumps to that section/part in the Flashcards page.
+- **Honest sourcing:** the video covers Task 2 essay writing, Speaking Parts 1–3, Reading principles/skills/strategy and Listening fundamentals; the PDF guide covers Listening + Reading A-to-Z question types, Speaking, Task 2 and a Vocabulary plan. **Writing Task 1 is not covered in either source**, so its cards/notes are clearly marked “Exam essentials”; mixed parts are labelled “Video + guide”; paper-test 10-minute transfer advice is adapted to this app’s 2-minute locked review where relevant.
 
-Data lives in `src/data/examTips.js`; the Flashcards page is `src/pages/FlashcardsPage.jsx`; sticky-note rendering and pre-exam notes are in `src/components/StickyNotes.jsx` (used by `ExamIntro.jsx`).
+Data lives in `src/data/examTips.js` (generated from the transcript + guide extraction); the Flashcards page is `src/pages/FlashcardsPage.jsx`; sticky-note rendering and pre-exam notes are in `src/components/StickyNotes.jsx` (used by `ExamIntro.jsx`).
 
 ## Android back button & backstack
 
@@ -291,7 +303,7 @@ src/
     answers.js     official Cambridge 19 Listening & Reading answer keys
     paperBooks.js  Cambridge 20 & 21 page ranges, official keys, writing/speaking data
     paperReadingText.js  selectable reading-passage text extracted from the Cambridge 20 & 21 PDFs
-    examTips.js    sticky-note tips + flashcards for every section/part (from the video)
+    examTips.js    sticky-note tips + flashcards for every section/part (video + preparation guide PDF)
     tests.js       book registry + Cambridge 19 structured tests
   lib/
     scoring.js     normalisation, alternatives, multi-letter scoring

@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
-  ArrowRight, Check, ChevronLeft, ChevronRight, CircleCheck, CircleX, Layers, List, PlayCircle,
+  ArrowRight, Check, ChevronLeft, ChevronRight, CircleCheck, CircleX, FileText, Layers, List, PlayCircle,
   RefreshCw, RotateCw, Shuffle, StickyNote,
 } from 'lucide-react';
 import { SectionIcon } from '../components/Icons.jsx';
@@ -24,9 +24,10 @@ const KIND_LABEL = {
 
 const SOURCE_LABEL = {
   video: 'From the video',
+  guide: 'Preparation Guide',
   applied: 'Applied video strategy',
   'exam-essentials': 'Exam essential',
-  mixed: 'Video + essentials',
+  mixed: 'Video + guide',
 };
 
 function loadProgress() {
@@ -225,16 +226,18 @@ export default function FlashcardsPage() {
           <div className="eyebrow"><StickyNote size={14} /> Tips &amp; flashcards · from the video</div>
           <h1>Sticky notes for every part.<br /><em>Flashcards to make them stick.</em></h1>
           <p>
-            Distilled from <strong>{VIDEO_TIPS_SOURCE.channel}</strong>’s “{VIDEO_TIPS_SOURCE.title}” on YouTube — every section, every part.
+            Distilled from <strong>{VIDEO_TIPS_SOURCE.channel}</strong>’s “{VIDEO_TIPS_SOURCE.title}” on YouTube <em>and</em> the
+            {' '}<strong>The Complete IELTS Preparation Guide</strong> PDF — every section, every part, plus vocabulary.
             Review the sticky notes, flip through the flashcards, then find the same relevant notes waiting on the start screen before any test or part.
           </p>
         </div>
       </div>
 
       <div className="flash-source-strip">
-        <span><PlayCircle size={15} /> Source: {VIDEO_TIPS_SOURCE.channel} · {VIDEO_TIPS_SOURCE.title}</span>
+        <span><PlayCircle size={15} /> Video: {VIDEO_TIPS_SOURCE.channel} · {VIDEO_TIPS_SOURCE.title}</span>
         <a href={VIDEO_TIPS_SOURCE.url} target="_blank" rel="noreferrer">Watch on YouTube <ArrowRight size={13} /></a>
-        <em>Parts the video doesn’t cover are clearly marked “Exam essentials” or “Applied from the video”.</em>
+        <span><FileText size={15} /> PDF: The Complete IELTS Preparation Guide (237 slides)</span>
+        <em>Every card shows its source: video timestamp, guide slide number, or “Exam essentials”. Writing Task 1 is not covered in either source and is clearly marked as standard exam essentials.</em>
       </div>
 
       <div className="flash-section-tabs" role="tablist" aria-label="Choose a skill section">

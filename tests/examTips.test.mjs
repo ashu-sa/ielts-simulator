@@ -9,9 +9,10 @@ const EXPECTED_PARTS = {
   reading: ['1', '2', '3'],
   writing: ['1', '2'],
   speaking: ['1', '2', '3'],
+  vocabulary: ['1', '2', '3'],
 };
 const KINDS = new Set(['strategy', 'trap', 'timing', 'language', 'structure', 'checklist', 'mindset']);
-const SOURCES = new Set(['video', 'applied', 'exam-essentials']);
+const SOURCES = new Set(['video', 'guide', 'applied', 'exam-essentials']);
 
 const allDecks = () => {
   const decks = [];
@@ -26,21 +27,43 @@ const allDecks = () => {
 };
 
 test('every section and every part has sticky notes and flashcards', () => {
-  assert.deepEqual(TIPS_SECTION_ORDER, ['listening', 'reading', 'writing', 'speaking']);
+  assert.deepEqual(TIPS_SECTION_ORDER, ['listening', 'reading', 'writing', 'speaking', 'vocabulary']);
   assert.equal(VIDEO_TIPS_SOURCE.videoId, 'xGtKdsVxV8A');
   for (const section of TIPS_SECTION_ORDER) {
     const sec = EXAM_TIPS[section];
+    const vocab = section === 'vocabulary';
     assert.ok(sec, `missing ${section}`);
     assert.ok(sec.overview.notes.length >= 6, `${section} overview needs notes`);
-    assert.ok(sec.overview.cards.length >= 8, `${section} overview needs cards`);
+    assert.ok(sec.overview.cards.length >= (vocab ? 6 : 8), `${section} overview needs cards`);
     assert.deepEqual(Object.keys(sec.parts).sort(), [...EXPECTED_PARTS[section]].sort());
     for (const partKey of EXPECTED_PARTS[section]) {
       const part = sec.parts[partKey];
       assert.ok(part.label, `${section} part ${partKey} label`);
-      assert.ok(part.notes.length >= 6, `${section} part ${partKey} needs notes`);
-      assert.ok(part.cards.length >= 8, `${section} part ${partKey} needs cards`);
+      assert.ok(part.notes.length >= (vocab ? 3 : 6), `${section} part ${partKey} needs notes`);
+      assert.ok(part.cards.length >= (vocab ? 4 : 8), `${section} part ${partKey} needs cards`);
     }
   }
+});
+
+test('preparation guide sticky notes are present across every section', () => {
+  for (const section of TIPS_SECTION_ORDER) {
+    const sec = EXAM_TIPS[section];
+    const guideNotes = sec.overview.notes.filter((n) => n.source === 'guide');
+    const guideCards = sec.overview.cards.filter((c) => c.source === 'guide');
+    assert.ok(guideNotes.length + guideCards.length > 0, `${section} is missing preparation-guide items`);
+    const all = [sec.overview, ...Object.values(sec.parts)];
+    for (const deck of all) {
+      for (const item of [...deck.notes, ...deck.cards]) {
+        if (item.source === 'guide') {
+          assert.match(item.ref, /^Guide · Slide \d+$/, `guide ref ${item.id}: ${item.ref}`);
+          const slide = Number(item.ref.replace('Guide · Slide ', ''));
+          assert.ok(slide >= 3 && slide <= 237, `guide slide out of range ${item.id}: ${slide}`);
+        }
+      }
+    }
+  }
+  const totalGuideItems = allDecks().reduce((sum, { deck }) => sum + [...deck.notes, ...deck.cards].filter((x) => x.source === 'guide').length, 0);
+  assert.ok(totalGuideItems > 150, `expected comprehensive guide coverage, got ${totalGuideItems}`);
 });
 
 test('flashcard and note ids are unique, well-formed and sources/kinds are valid', () => {
@@ -63,7 +86,7 @@ test('flashcard and note ids are unique, well-formed and sources/kinds are valid
       assert.ok(SOURCES.has(card.source), `card source ${card.id}: ${card.source}`);
     }
   }
-  assert.ok(ids.size > 200, 'expected a comprehensive deck');
+  assert.ok(ids.size > 500, 'expected a comprehensive deck');
 });
 
 test('video timestamps referenced by cards/notes exist within the video length', () => {
@@ -90,7 +113,7 @@ test('Writing Task 1 is clearly marked as exam essentials, not attributed to the
   for (const item of [...task1.notes, ...task1.cards]) {
     assert.equal(item.source, 'exam-essentials', `${item.id} should be exam-essentials`);
   }
-  assert.equal(EXAM_TIPS.writing.parts['2'].coverage, 'video');
+  assert.equal(EXAM_TIPS.writing.parts['2'].coverage, 'mixed');
 });
 
 test('pre-exam helpers return section overview and the requested part', () => {
