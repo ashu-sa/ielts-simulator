@@ -100,7 +100,7 @@ export default function IntroStickyNotes({ section, part = null }) {
   const heading = partLabel ? `${data.label} · ${partLabel}` : `${data.label} — exam essentials`;
 
   return (
-    <section className="intro-tips" aria-label="Sticky notes before you start">
+    <section className="intro-tips" id="intro-tips" aria-label="Sticky notes before you start">
       <div className="intro-tips-head">
         <div>
           <div className="eyebrow"><StickyNote size={14} /> Sticky notes · quick tips before you start</div>

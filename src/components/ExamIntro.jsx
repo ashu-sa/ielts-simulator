@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, Clock3, ShieldCheck, Volume2 } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Clock3, ShieldCheck, StickyNote, Volume2 } from 'lucide-react';
 import IntroStickyNotes from './StickyNotes.jsx';
 
 export default function ExamIntro({ testId, test, sectionLabel, eyebrow, title, intro, duration, rules, onStart, resume, startLabel = 'Start now', icon: Icon, tone = 'forest', tipsSection = null, tipsPart = null }) {
@@ -18,6 +18,15 @@ export default function ExamIntro({ testId, test, sectionLabel, eyebrow, title, 
           <div className="intro-meta">
             <span><Clock3 size={15} /> {duration}</span>
             <span><ShieldCheck size={15} /> Exam conditions</span>
+            {tipsSection && (
+              <button
+                type="button"
+                className="intro-meta-tips"
+                onClick={() => document.getElementById('intro-tips')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+              >
+                <StickyNote size={14} /> Sticky notes below ↓
+              </button>
+            )}
           </div>
           <ul className="intro-rules">
             {rules.map((r, i) => <li key={i}>{r}</li>)}
