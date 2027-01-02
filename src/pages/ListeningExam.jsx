@@ -11,6 +11,12 @@ import { clearSession, loadSession, makeId, recordMockAttempt, saveAttempt, save
 import { useCountdown } from '../lib/hooks.js';
 import { assetUrl } from '../lib/assets.js';
 
+const audioSrc = (test, testId, partNo) => (
+  typeof test?.listening?.audioUrl === 'function'
+    ? test.listening.audioUrl(partNo)
+    : assetUrl(`/audio/test${testId}-part${partNo}.mp3`)
+);
+
 export default function ListeningExam({ testId, test, mockId, practicePart = null, book = 19 }) {
   const navigate = useNavigate();
   const isPart = Boolean(practicePart);
@@ -88,7 +94,7 @@ export default function ListeningExam({ testId, test, mockId, practicePart = nul
         band: rawToBand('listening', scored.raw),
         results: scored.results,
         partBreakdown: getPartBreakdown('listening', test, finalAnswers),
-        readiness: readinessLabel(testId, 'listening', scored.raw),
+        readiness: book === 19 ? readinessLabel(testId, 'listening', scored.raw) : null,
         autoSubmitted: auto,
         mockId: mockId || null,
       };
@@ -181,7 +187,7 @@ export default function ListeningExam({ testId, test, mockId, practicePart = nul
     setPhase('active');
     const audio = audioRef.current;
     if (audio) {
-      audio.src = assetUrl(`/audio/test${testId}-part${partStart + 1}.mp3`);
+      audio.src = audioSrc(test, testId, partStart + 1);
       audio.load();
       seekAndPlay(0);
     }
@@ -314,7 +320,7 @@ export default function ListeningExam({ testId, test, mockId, practicePart = nul
     <div className={phase === 'intro' ? 'listening-entry' : 'exam-shell listening-exam'}>
       <audio
         ref={audioRef}
-        src={assetUrl(`/audio/test${testId}-part${currentAudioNo}.mp3`)}
+        src={audioSrc(test, testId, currentAudioNo)}
         preload="auto"
         onEnded={handleEnded}
         onPlaying={handlePlaying}

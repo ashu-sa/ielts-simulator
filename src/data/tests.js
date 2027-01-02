@@ -6,6 +6,7 @@ import { ANSWER_KEYS } from './answers.js';
 import { PAPER_BOOKS } from './paperBooks.js';
 import { PAPER_READING_PASSAGES } from './paperReadingPassages.js';
 import { PAPER_READING_QUESTIONS } from './paperReadingQuestions.js';
+import { PAPER_LISTENING } from './paperListening.js';
 
 export { ANSWER_KEYS };
 
@@ -116,15 +117,19 @@ export function getTestByBook(book, id) {
   if (!paper) return null;
   // Cambridge 20 & 21 Reading now uses structured passages + question groups
   // (same layout as Cambridge 19: passage left, real question forms right).
+  const listeningParts = PAPER_LISTENING[b]?.[id]?.parts;
   const passages = PAPER_READING_PASSAGES[b]?.[id];
   const groups = PAPER_READING_QUESTIONS[b]?.[id];
+  const withListening = listeningParts
+    ? { ...paper, listening: { ...paper.listening, structured: true, parts: listeningParts } }
+    : paper;
   if (passages && groups) {
     return {
-      ...paper,
-      reading: { ...paper.reading, structured: true, passages, groups },
+      ...withListening,
+      reading: { ...withListening.reading, structured: true, passages, groups },
     };
   }
-  return paper;
+  return withListening;
 }
 
 export function getAvailableSections(book, testId) {

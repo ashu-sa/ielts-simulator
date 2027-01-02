@@ -22,6 +22,9 @@ export default function PartExamPage() {
     if (section === 'reading' && test.reading?.structured) {
       return <ReadingExam testId={test.id} test={test} mockId={null} practicePassage={n} book={book} />;
     }
+    if (section === 'listening' && test.listening?.structured) {
+      return <ListeningExam testId={test.id} test={test} mockId={null} practicePart={n} book={book} />;
+    }
     return <PaperExam book={book} testId={test.id} test={test} mockId={null} section={section} practicePart={n} />;
   }
   const props = { testId: test.id, test, mockId: null, book };

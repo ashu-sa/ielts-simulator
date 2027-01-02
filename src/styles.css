@@ -2209,3 +2209,13 @@ ul { margin: 0; padding: 0; }
 .sim-awaiting-note { display: flex; align-items: flex-start; gap: 7px; margin: 14px 0 0; font-size: 11.5px; line-height: 1.5; color: var(--muted); }
 .sim-awaiting-note svg { flex: none; margin-top: 1px; color: #2c5d44; }
 @media (max-width: 900px) { .sim-transcripts-grid { grid-template-columns: 1fr; } }
+
+/* Listening flow-chart and form-style notes (Cambridge 21) */
+.flow-chart { background: #fff; border: 1.5px solid #25372f; border-radius: 4px; padding: 20px 22px; display: flex; flex-direction: column; gap: 8px; }
+.flow-chart h3 { font-size: 19px; font-weight: 800; text-align: center; margin: 0 0 8px; color: var(--ink); }
+.flow-step { display: flex; align-items: center; gap: 10px; border: 1px solid #25372f; border-radius: 4px; padding: 10px 13px; background: #fffdf8; }
+.flow-label { flex: 1; font-size: 13px; font-weight: 700; color: var(--ink); }
+.flow-gap { min-width: 96px; display: inline-flex; align-items: center; justify-content: center; }
+.flow-arrow { text-align: center; font-size: 16px; font-weight: 700; color: #25372f; line-height: 1; }
+.form-box p { margin: 6px 0; }
+@media (max-width: 620px) { .flow-step { flex-direction: column; align-items: stretch; gap: 6px; } .flow-arrow { font-size: 14px; } }

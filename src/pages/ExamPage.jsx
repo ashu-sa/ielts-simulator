@@ -20,6 +20,9 @@ export default function ExamPage() {
     if (section === 'reading' && test.reading?.structured) {
       return <ReadingExam testId={test.id} test={test} mockId={mockId} book={book} />;
     }
+    if (section === 'listening' && test.listening?.structured) {
+      return <ListeningExam testId={test.id} test={test} mockId={mockId} book={book} />;
+    }
     return <PaperExam book={book} testId={test.id} test={test} mockId={mockId} section={section} />;
   }
   const props = { testId: test.id, test, mockId, book };
