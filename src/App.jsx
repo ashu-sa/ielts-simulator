@@ -1,7 +1,7 @@
 import React, { useEffect } from 'react';
 import { HashRouter, Link, Navigate, NavLink, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import {
-  BookOpenCheck, ChartNoAxesColumnIncreasing, Layers3, LayoutDashboard, Mic, Settings, ShieldCheck, Sparkles, StickyNote,
+  BookOpenCheck, ChartNoAxesColumnIncreasing, Layers3, LayoutDashboard, Mic, ShieldCheck, Sparkles, StickyNote,
 } from 'lucide-react';
 import BookSwitcher from './components/BookSwitcher.jsx';
 import UpdateNotice from './components/UpdateNotice.jsx';
@@ -22,7 +22,6 @@ import MockReport from './pages/MockReport.jsx';
 import ResourcesPage from './pages/ResourcesPage.jsx';
 import StickyNotesPage from './pages/StickyNotesPage.jsx';
 import MockBreakPage from './pages/MockBreakPage.jsx';
-import SettingsPage from './pages/SettingsPage.jsx';
 import SpeakingSimulatorPage from './pages/SpeakingSimulatorPage.jsx';
 import SpeakingSimulatorSessionPage from './pages/SpeakingSimulatorSessionPage.jsx';
 import SimulatorResultPage from './pages/SimulatorResultPage.jsx';
@@ -35,7 +34,6 @@ const NAV = [
   { to: '/notes', label: 'Sticky notes', icon: StickyNote },
   { to: '/results', label: 'Results', icon: ChartNoAxesColumnIncreasing },
   { to: '/resources', label: 'Study resources', icon: Sparkles },
-  { to: '/settings', label: 'AI grading', icon: Settings },
 ];
 
 function LegacyFlashcardsRedirect() {
@@ -64,7 +62,6 @@ function AppShell() {
     '/notes': 'Sticky notes & tips',
     '/results': 'Results',
     '/resources': 'Study resources',
-    '/settings': 'AI grading settings',
   };
   const title = location.pathname.startsWith('/test/') ? 'Test overview' : location.pathname.startsWith('/result/') ? 'Result' : location.pathname.startsWith('/mock-report/') ? 'Mock report' : location.pathname.startsWith('/speaking-simulator/result/') ? 'Simulator result' : titleMap[location.pathname] || 'IELTS Simulator';
 
@@ -126,7 +123,7 @@ function AppShell() {
         </main>
         <footer className="app-footer">
           <span>IELTS Simulator · {info.edition} practice</span>
-          <span>Listening &amp; Reading: official answer key. Writing &amp; Speaking: AI-graded with your OpenRouter key or practice estimates.</span>
+          <span>Listening &amp; Reading: official answer key. Writing &amp; Speaking: AI-graded practice estimates.</span>
         </footer>
       </div>
     </div>
@@ -166,7 +163,6 @@ export default function App() {
           <Route path="/mock-report/:mockId" element={<MockReport />} />
           <Route path="/resources" element={<ResourcesPage />} />
           <Route path="/notes" element={<StickyNotesPage />} />
-          <Route path="/settings" element={<SettingsPage />} />
           <Route path="/speaking-simulator" element={<SpeakingSimulatorPage />} />
           <Route path="/speaking-simulator/result/:attemptId" element={<SimulatorResultPage />} />
           <Route path="/flashcards" element={<LegacyFlashcardsRedirect />} />

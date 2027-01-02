@@ -7,11 +7,21 @@ import { countWords } from './writingEval.js';
 
 export const AI_SETTINGS_KEY = 'ielts19.ai.v1';
 export const OPENROUTER_CHAT_URL = 'https://openrouter.ai/api/v1/chat/completions';
-export const DEFAULT_AI_MODEL = 'google/gemini-2.5-flash';
+export const DEFAULT_AI_MODEL = 'google/gemini-3.1-flash-lite';
+export const DEFAULT_AI_REASONING = 'high';
+
+// Build-time configuration (Vite exposes VITE_* variables). The deployed web/OTA
+// build injects the key via a GitHub Actions secret; local dev uses .env.local.
+// Never commit the real key to the repository.
+const ENV = (typeof import.meta !== 'undefined' && import.meta.env) || {};
+export const EMBEDDED_AI_KEY = String(ENV.VITE_OPENROUTER_API_KEY || '').trim();
+export const EMBEDDED_AI_MODEL = String(ENV.VITE_OPENROUTER_MODEL || '').trim() || DEFAULT_AI_MODEL;
+export const EMBEDDED_AI_REASONING = String(ENV.VITE_OPENROUTER_REASONING || '').trim() || DEFAULT_AI_REASONING;
 
 export const AI_MODEL_PRESETS = [
-  { id: 'google/gemini-2.5-flash', label: 'Gemini 2.5 Flash', note: 'Fast & economical · audio + image input' },
-  { id: 'google/gemini-2.5-pro', label: 'Gemini 2.5 Pro', note: 'Stronger examiner-style feedback · audio + image input' },
+  { id: 'google/gemini-3.1-flash-lite', label: 'Gemini 3.1 Flash Lite', note: 'Cheap & strong · high reasoning · audio + image + video' },
+  { id: 'google/gemini-3-flash-preview', label: 'Gemini 3 Flash Preview', note: 'Stronger reasoning · audio + image + video' },
+  { id: 'google/gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash Lite', note: 'Newer Lite model · audio + image + video' },
 ];
 
 const WRITING_KEYS = ['task', 'coherence', 'lexis', 'grammar'];
@@ -50,12 +60,15 @@ function readSettingsRaw() {
 
 export function getAiSettings() {
   const s = readSettingsRaw();
+  const embedded = Boolean(EMBEDDED_AI_KEY);
   return {
     provider: 'openrouter',
-    apiKey: typeof s.apiKey === 'string' ? s.apiKey.trim() : '',
-    model: typeof s.model === 'string' && s.model.trim() ? s.model.trim() : DEFAULT_AI_MODEL,
-    auto: s.auto !== false,
-    enabled: s.enabled !== false,
+    apiKey: embedded ? EMBEDDED_AI_KEY : (typeof s.apiKey === 'string' ? s.apiKey.trim() : ''),
+    model: embedded ? EMBEDDED_AI_MODEL : (typeof s.model === 'string' && s.model.trim() ? s.model.trim() : DEFAULT_AI_MODEL),
+    auto: embedded ? true : s.auto !== false,
+    enabled: embedded ? true : s.enabled !== false,
+    embedded,
+    reasoningEffort: EMBEDDED_AI_REASONING,
   };
 }
 
@@ -114,9 +127,11 @@ export async function callOpenRouter({
   apiKey,
   model = DEFAULT_AI_MODEL,
   messages,
-  maxTokens = 1600,
+  maxTokens = 4500,
   temperature = 0.2,
   timeoutMs = 180000,
+  reasoning = null,
+  responseFormat = null,
   fetchImpl,
 }) {
   if (!apiKey) throw new Error('OpenRouter API key is missing. Add it in Settings.');
@@ -141,6 +156,8 @@ export async function callOpenRouter({
         messages,
         temperature,
         max_tokens: maxTokens,
+        ...(reasoning ? { reasoning } : {}),
+        ...(responseFormat ? { response_format: responseFormat } : {}),
       }),
       signal: controller?.signal,
     });
@@ -420,9 +437,11 @@ export async function gradeWritingAttempt(test, attempt, settings, deps = {}) {
       apiKey: settings.apiKey,
       model: settings.model || DEFAULT_AI_MODEL,
       messages,
-      maxTokens: 1500,
+      maxTokens: 8000,
       temperature: 0.2,
       timeoutMs: 180000,
+      reasoning: { effort: settings.reasoningEffort || DEFAULT_AI_REASONING },
+      responseFormat: { type: 'json_object' },
     });
     resolvedModel = res.model || resolvedModel;
     if (res.usage) {
@@ -667,9 +686,11 @@ export async function gradeSimulatorAttempt(video, attempt, audioItems, settings
     apiKey: settings.apiKey,
     model: settings.model || DEFAULT_AI_MODEL,
     messages,
-    maxTokens: 2800,
+    maxTokens: 10000,
     temperature: 0.1,
     timeoutMs: 240000,
+    reasoning: { effort: settings.reasoningEffort || DEFAULT_AI_REASONING },
+    responseFormat: { type: 'json_object' },
   });
   const raw = parseAiJson(res.text);
   const normalized = normalizeSimulatorAi(raw);
@@ -823,9 +844,11 @@ export async function gradeSpeakingAttempt(test, attempt, audioItems, settings, 
     apiKey: settings.apiKey,
     model: settings.model || DEFAULT_AI_MODEL,
     messages,
-    maxTokens: 2200,
+    maxTokens: 8000,
     temperature: 0.1,
     timeoutMs: 240000,
+    reasoning: { effort: settings.reasoningEffort || DEFAULT_AI_REASONING },
+    responseFormat: { type: 'json_object' },
   });
   const raw = parseAiJson(res.text);
   const normalized = normalizeSpeakingAi(raw);
@@ -860,9 +883,10 @@ export async function testAiConnection({ apiKey, model } = {}) {
       { role: 'system', content: 'You are a connection test. Reply with exactly: OK' },
       { role: 'user', content: 'Connection test. Reply with OK.' },
     ],
-    maxTokens: 8,
+    maxTokens: 64,
     temperature: 0,
     timeoutMs: 30000,
+    reasoning: { effort: 'low' },
   });
   return { reply: res.text.trim().slice(0, 80), model: res.model || chosenModel };
 }

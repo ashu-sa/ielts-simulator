@@ -34,6 +34,10 @@ jobs:
         run: npm test
 
       - name: Build web app and OTA bundle
+        env:
+          VITE_OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          VITE_OPENROUTER_MODEL: google/gemini-3.1-flash-lite
+          VITE_OPENROUTER_REASONING: high
         run: |
           SHA=$(git rev-parse --short=7 HEAD)
           VER=$(node -p "require('./package.json').version")

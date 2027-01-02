@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import {
-  ArrowRight, CheckCircle2, KeyRound, Loader2, RefreshCw, Settings, Sparkles, TriangleAlert,
+  ArrowRight, CheckCircle2, KeyRound, Loader2, RefreshCw, Sparkles, TriangleAlert,
 } from 'lucide-react';
 import { formatDateTime } from '../lib/format.js';
 import { getAiSettings } from '../lib/ai.js';
@@ -26,10 +26,9 @@ export default function AiGradeBanner({ attempt, state, onRegrade }) {
       <div className="ai-banner ai-disabled">
         <span className="ai-banner-icon"><KeyRound size={19} /></span>
         <div className="ai-banner-main">
-          <strong>AI grading is off</strong>
-          <span>Add your OpenRouter API key in Settings to have an AI examiner grade your {sectionLabel} with criterion-by-criterion feedback. Your current {section === 'writing' ? 'offline estimate' : 'self-assessment'} is kept as a fallback.</span>
+          <strong>AI grading is not configured on this build</strong>
+          <span>Your current {section === 'writing' ? 'offline estimate' : 'self-assessment'} is kept as a fallback.</span>
         </div>
-        <Link to="/settings" className="btn btn-outline btn-sm"><Settings size={14} /> AI settings</Link>
       </div>
     );
   }
@@ -93,7 +92,6 @@ export default function AiGradeBanner({ attempt, state, onRegrade }) {
           ) : (
             <button type="button" className="btn btn-accent btn-sm" onClick={() => onRegrade?.()}><RefreshCw size={14} /> Retry AI grading</button>
           )}
-          <Link to="/settings" className="btn btn-outline btn-sm"><Settings size={14} /> Settings</Link>
         </div>
       </div>
     );

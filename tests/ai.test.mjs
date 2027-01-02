@@ -92,17 +92,22 @@ test('callOpenRouter sends the expected request and maps common HTTP errors', as
   const okFetch = async (url, init) => {
     captured = { url, init };
     return new Response(JSON.stringify({
-      model: 'google/gemini-2.5-flash',
+      model: 'google/gemini-3.1-flash-lite',
       choices: [{ message: { content: '{"band": 6.5}' } }],
       usage: { total_tokens: 42 },
     }), { status: 200, headers: { 'Content-Type': 'application/json' } });
   };
   const res = await ai.callOpenRouter({
-    apiKey: 'sk-or-test', model: 'google/gemini-2.5-flash', messages: [{ role: 'user', content: 'hi' }], fetchImpl: okFetch,
+    apiKey: 'sk-or-test', model: ai.DEFAULT_AI_MODEL, messages: [{ role: 'user', content: 'hi' }],
+    reasoning: { effort: 'high' }, responseFormat: { type: 'json_object' }, fetchImpl: okFetch,
   });
+  assert.equal(ai.DEFAULT_AI_MODEL, 'google/gemini-3.1-flash-lite');
   assert.equal(captured.url, ai.OPENROUTER_CHAT_URL);
   assert.equal(captured.init.headers.Authorization, 'Bearer sk-or-test');
-  assert.equal(JSON.parse(captured.init.body).model, 'google/gemini-2.5-flash');
+  const sent = JSON.parse(captured.init.body);
+  assert.equal(sent.model, 'google/gemini-3.1-flash-lite');
+  assert.deepEqual(sent.reasoning, { effort: 'high' });
+  assert.deepEqual(sent.response_format, { type: 'json_object' });
   assert.equal(res.text, '{"band": 6.5}');
   assert.equal(res.usage.total_tokens, 42);
 
@@ -125,9 +130,9 @@ test('gradeWritingAttempt grades both tasks, keeps the 1/3–2/3 weight and hand
   const longText = 'This is a full practice answer with enough words to be assessed by the model for the writing task. '.repeat(4);
   const attempt = { scope: undefined, writing: { responses: { 1: longText, 2: longText } } };
   const calls = [];
-  const mockChat = async ({ messages }) => {
+  const mockChat = async ({ messages, reasoning, responseFormat, maxTokens }) => {
     const text = messages[1].content[0].text;
-    calls.push({ text, content: messages[1].content });
+    calls.push({ text, content: messages[1].content, reasoning, responseFormat, maxTokens });
     if (text.includes('Writing Task 1')) {
       return { text: JSON.stringify({ criteria: { task: 6, coherence: 6, lexis: 6.5, grammar: 6 }, strengths: ['s1'], improvements: ['i1'], feedback: 't1 feedback' }), model: 'mock-model' };
     }
@@ -136,6 +141,9 @@ test('gradeWritingAttempt grades both tasks, keeps the 1/3–2/3 weight and hand
   const failedImageFetch = async () => ({ ok: false, status: 404 });
   const res = await ai.gradeWritingAttempt(testData, attempt, { apiKey: 'k', model: 'mock-model' }, { callChat: mockChat, fetchImpl: failedImageFetch });
   assert.equal(calls.length, 2);
+  assert.deepEqual(calls[0].reasoning, { effort: 'high' });
+  assert.deepEqual(calls[0].responseFormat, { type: 'json_object' });
+  assert.ok(calls[0].maxTokens >= 6000);
   assert.equal(res.kind, 'writing');
   assert.equal(res.tasks[1].band, 6);
   assert.equal(res.tasks[2].band, 7);

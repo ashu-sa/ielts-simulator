@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft, ArrowRight, Clock3, ExternalLink, Headphones, KeyRound, Loader2, Mic, MicOff, Play, RotateCcw,
-  Settings, Sparkles, TriangleAlert, Video, Volume2,
+  Sparkles, TriangleAlert, Video, Volume2,
 } from 'lucide-react';
 import Modal from '../components/Modal.jsx';
 import { SPEAKING_SIMULATOR_PLAYLIST, SPEAKING_SIMULATOR_VIDEOS, getSimulatorVideo } from '../data/speakingSimulator.js';
@@ -318,10 +318,9 @@ export default function SpeakingSimulatorSessionPage() {
               <div className="ai-banner ai-disabled sim-intro-ai-off">
                 <span className="ai-banner-icon"><KeyRound size={19} /></span>
                 <div className="ai-banner-main">
-                  <strong>AI grading is off</strong>
-                  <span>You can still record your speaking now; add an OpenRouter key in Settings to grade this session afterwards.</span>
+                  <strong>AI grading is not configured on this build</strong>
+                  <span>You can still record your speaking now; your answers will be saved.</span>
                 </div>
-                <Link to="/settings" className="btn btn-outline btn-sm"><Settings size={14} /> AI settings</Link>
               </div>
             )}
             <div className="sim-intro-actions">
@@ -468,7 +467,7 @@ export default function SpeakingSimulatorSessionPage() {
             <Sparkles size={16} />
             <p>{settings.aiReady
               ? 'When you finish, the AI examiner analyses both sides of the conversation: the examiner transcript/questions and your recorded answers. It returns your IELTS band, four criterion scores, a question-by-question breakdown and strengths/improvements.'
-              : 'AI grading is currently off — your recorded answers will be saved so you can add an OpenRouter key in Settings and grade this session afterwards. Nothing from this section appears under Cambridge parts or book results.'}</p>
+              : 'AI grading is currently off on this build — your recorded answers will be saved for later. Nothing from this section appears under Cambridge parts or book results.'}</p>
           </div>
         </aside>
       </div>

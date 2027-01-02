@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight, ArrowUpRight, CheckCircle2, Clock3, ExternalLink, Headphones, KeyRound, Mic, Play, Search,
-  Settings, Sparkles, Trash2, TriangleAlert, Video,
+  Sparkles, Trash2, TriangleAlert, Video,
 } from 'lucide-react';
 import Modal from '../components/Modal.jsx';
 import {
@@ -57,9 +57,7 @@ export default function SpeakingSimulatorPage() {
             <a href={SPEAKING_SIMULATOR_PLAYLIST.url} target="_blank" rel="noreferrer" className="btn btn-light btn-sm">
               <ExternalLink size={15} /> Open YouTube playlist
             </a>
-            <Link to="/settings" className={`btn btn-sm ${aiReady ? 'btn-ghost-dark' : 'btn-accent'}`}>
-              {aiReady ? <><Settings size={14} /> AI: {settings.model}</> : <><KeyRound size={14} /> Add OpenRouter key</>}
-            </Link>
+            <span className="btn btn-ghost-dark btn-sm sim-ai-chip"><Sparkles size={14} /> AI: {settings.model}</span>
           </div>
           <div className="sim-hero-stats">
             <span><Video size={15} /> {SPEAKING_SIMULATOR_VIDEOS.length} examiner videos</span>
@@ -81,10 +79,9 @@ export default function SpeakingSimulatorPage() {
         <div className="ai-banner ai-disabled sim-ai-warning">
           <span className="ai-banner-icon"><KeyRound size={19} /></span>
           <div className="ai-banner-main">
-            <strong>AI grading is not connected yet</strong>
-            <span>Your voice recording still works, but the AI examiner needs an OpenRouter API key to analyse both speakings and give a band. Add it once in Settings — recordings stay on this device until grading.</span>
+            <strong>AI grading is not configured on this build</strong>
+            <span>Your voice recording still works; recordings stay on this device.</span>
           </div>
-          <Link to="/settings" className="btn btn-accent btn-sm">Open AI settings <ArrowRight size={14} /></Link>
         </div>
       )}
 

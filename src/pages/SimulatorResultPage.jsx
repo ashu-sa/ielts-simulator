@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft, ArrowRight, CheckCircle2, ExternalLink, Headphones, KeyRound, Loader2, Mic, Play, RefreshCw,
-  Settings, Sparkles, Target, Trash2, TriangleAlert, Video,
+  Sparkles, Target, Trash2, TriangleAlert, Video,
 } from 'lucide-react';
 import BandRing from '../components/BandRing.jsx';
 import Modal from '../components/Modal.jsx';
@@ -76,10 +76,9 @@ function AiAnalysisBanner({ attempt, state, onRegrade }) {
       <div className="ai-banner ai-disabled">
         <span className="ai-banner-icon"><KeyRound size={19} /></span>
         <div className="ai-banner-main">
-          <strong>AI analysis is off</strong>
-          <span>Add your OpenRouter API key in Settings to have the AI examiner analyse both sides of this session (examiner questions + your {recs} recorded answer{recs === 1 ? '' : 's'}) and grade your Speaking. Your recordings are saved on this device until then.</span>
+          <strong>AI analysis is not configured on this build</strong>
+          <span>Your recordings and examiner transcript are saved on this device.</span>
         </div>
-        <Link to="/settings" className="btn btn-outline btn-sm"><Settings size={14} /> AI settings</Link>
       </div>
     );
   }
@@ -118,7 +117,6 @@ function AiAnalysisBanner({ attempt, state, onRegrade }) {
         </div>
         <div className="ai-banner-actions">
           <button type="button" className="btn btn-accent btn-sm" onClick={() => onRegrade?.()}><RefreshCw size={14} /> Retry AI grading</button>
-          <Link to="/settings" className="btn btn-outline btn-sm"><Settings size={14} /> Settings</Link>
         </div>
       </div>
     );
