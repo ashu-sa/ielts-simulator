@@ -12,17 +12,21 @@ const realistic = (key) => String(key)
 
 const range = (g) => Array.from({ length: g.to - g.from + 1 }, (_, i) => g.from + i);
 
-test('Cambridge 21 Listening is structured into 4 parts × 10 questions per test', () => {
-  assert.ok(PAPER_LISTENING[21]);
-  assert.equal(Object.keys(PAPER_LISTENING[21]).length, 4);
-  const parts = getPaperListeningParts(21, 1);
-  assert.equal(parts.length, 4);
+test('Cambridge 20 and 21 Listening are structured into 4 parts × 10 questions per test', () => {
+  for (const book of [20, 21]) {
+    assert.ok(PAPER_LISTENING[book]);
+    assert.equal(Object.keys(PAPER_LISTENING[book]).length, 4);
+    const parts = getPaperListeningParts(book, 1);
+    assert.equal(parts.length, 4);
+    parts.forEach((part) => assert.equal(part.groups.reduce((n, g) => n + (g.to - g.from + 1), 0), 10));
+  }
   assert.equal(getPaperListeningParts(19, 1), null);
 });
 
+for (const book of [20, 21]) {
 for (const testId of [1, 2, 3, 4]) {
-  test(`Cambridge 21 Test ${testId} Listening question forms render every question exactly once`, () => {
-    const testData = getTestByBook(21, testId);
+  test(`Cambridge ${book} Test ${testId} Listening question forms render every question exactly once`, () => {
+    const testData = getTestByBook(book, testId);
     assert.ok(testData?.listening?.structured, 'structured flag');
     assert.equal(testData.listening.parts.length, 4);
     assert.equal(testData.listening.durations.length, 4);
@@ -90,6 +94,7 @@ for (const testId of [1, 2, 3, 4]) {
     assert.deepEqual(breakdown.map((p) => p.label), ['Part 1', 'Part 2', 'Part 3', 'Part 4']);
   });
 }
+}
 
 test('Cambridge 19 Listening data is untouched by the paper-listening module', () => {
   const c19 = getTestByBook(19, 1);
@@ -99,9 +104,19 @@ test('Cambridge 19 Listening data is untouched by the paper-listening module', (
   assert.equal(typeof c19.listening.audioUrl, 'undefined');
 });
 
-test('Cambridge 20 Listening keeps paper mode and page images', () => {
+test('Cambridge 20 Listening keeps its original page images and audio', () => {
   const c20 = getTestByBook(20, 1);
-  assert.equal(c20.listening.structured, undefined);
+  assert.equal(c20.listening.structured, true);
   assert.ok(c20.listening.pageFiles.length > 0);
   assert.equal(typeof c20.listening.audioUrl, 'function');
+  assert.match(c20.listening.audioUrl(1), /audio\/c20\/t1-part1\.m4a/);
+});
+
+test('Cambridge 20 Reading is structured like Cambridge 19', () => {
+  for (const testId of [1, 2, 3, 4]) {
+    const t = getTestByBook(20, testId);
+    assert.equal(t.reading.structured, true);
+    assert.equal(t.reading.passages.length, 3);
+    assert.equal(t.reading.groups.reduce((n, g) => n + (g.to - g.from + 1), 0), 40);
+  }
 });
