@@ -500,15 +500,26 @@ export function buildSpeakingContext(test, attempt) {
   }).join('\n\n');
 }
 
-export function buildSpeakingUserPrompt(test, attempt, audioCount) {
+export function buildSpeakingUserPrompt(test, attempt, audioCount, recordingMeta = []) {
   const partNo = attempt?.scope === 'part' && attempt?.partNo ? Number(attempt.partNo) : null;
   const taskLabel = partNo ? `IELTS Speaking Part ${partNo}` : 'IELTS Speaking test (Parts 1–3)';
   const context = buildSpeakingContext(test, attempt);
   const notes = String(attempt?.speaking?.notes || '').trim();
-  return `Grade the candidate's recorded ${taskLabel} performance as an IELTS Speaking examiner. ${audioCount} audio recording${audioCount === 1 ? '' : 's'} ${audioCount === 1 ? 'is' : 'are'} attached below, labelled with the part recorded. Some parts of the test may not have been recorded — evaluate only the speech that is audible and mention any missing parts as an evidence limitation.
+  const metaLines = (recordingMeta || []).length
+    ? recordingMeta.map((r, i) => {
+      const q = r.prompt ? ` — answering: "${String(r.prompt).replace(/"/g, "'").slice(0, 220)}"` : '';
+      const t = r.startSec != null ? ` at ${Math.floor(Number(r.startSec) / 60)}:${String(Math.round(Number(r.startSec) % 60)).padStart(2, '0')}` : '';
+      const d = r.seconds ? ` (~${Math.round(Number(r.seconds))}s)` : '';
+      return `- ${r.label || `Recording ${i + 1}`}${t}${d}${q}`;
+    }).join('\n')
+    : `${audioCount} audio recording${audioCount === 1 ? '' : 's'} attached below.`;
+  return `Grade the candidate's recorded ${taskLabel} performance as an IELTS Speaking examiner. This was an interactive examiner-and-candidate simulation: the examiner asked the questions below and the candidate's answers were captured separately. Assess how well each answer responds to the question it follows. ${audioCount} audio recording${audioCount === 1 ? '' : 's'} ${audioCount === 1 ? 'is' : 'are'} attached. Questions without audible answers should be treated as missing evidence and mentioned in the feedback.
 
 TEST QUESTIONS / PROMPTS:
 ${context || '(not provided)'}
+
+CANDIDATE ANSWER RECORDINGS (in order):
+${metaLines}
 ${notes ? `\nCANDIDATE'S PART 2 PREPARATION NOTES (do not grade the notes as speech):\n${notes}\n` : ''}
 Listen to all recordings, transcribe the candidate's speech faithfully, then grade the four official criteria equally:
 - "fluency" = Fluency and Coherence
@@ -533,8 +544,8 @@ Return JSON with exactly these keys:
 All criterion scores must be in 0.5 steps between 0 and 9.`;
 }
 
-function buildSpeakingMessages(test, attempt, audioEntries, notesNote = '') {
-  const prompt = `${buildSpeakingUserPrompt(test, attempt, audioEntries.length)}${notesNote ? `\n\nUPLOAD NOTE: ${notesNote}` : ''}`;
+function buildSpeakingMessages(test, attempt, audioEntries, notesNote = '', recordingMeta = []) {
+  const prompt = `${buildSpeakingUserPrompt(test, attempt, audioEntries.length, recordingMeta)}${notesNote ? `\n\nUPLOAD NOTE: ${notesNote}` : ''}`;
   const content = [{ type: 'text', text: prompt }];
   for (const entry of audioEntries) {
     content.push({ type: 'text', text: `Audio recording — ${entry.label || 'candidate speech'}:` });
@@ -812,6 +823,7 @@ export async function gradeSpeakingAttempt(test, attempt, audioItems, settings, 
   }
 
   const entries = [];
+  const recordingMeta = [];
   let usedBytes = 0;
   let skipped = 0;
   let totalSeconds = 0;
@@ -830,7 +842,13 @@ export async function gradeSpeakingAttempt(test, attempt, audioItems, settings, 
     }
     const byteLen = wav.bytes?.length ?? Math.floor((wav.base64?.length || 0) * 0.75);
     if (usedBytes + byteLen > MAX_TOTAL_AUDIO_BYTES) { skipped += 1; continue; }
-    entries.push({ label: rec.label || `Recording ${entries.length + 1}`, base64: wav.base64 });
+    const label = rec.label || `Recording ${entries.length + 1}`;
+    entries.push({ label, base64: wav.base64 });
+    recordingMeta.push({
+      label, startSec: rec.startSec != null ? Number(rec.startSec) : null,
+      seconds: rec.seconds != null ? Number(rec.seconds) : (wav.seconds || null),
+      prompt: rec.prompt || rec.promptText || '',
+    });
     usedBytes += byteLen;
     totalSeconds += Number(wav.seconds) || 0;
   }
@@ -839,7 +857,7 @@ export async function gradeSpeakingAttempt(test, attempt, audioItems, settings, 
   const uploadNote = skipped > 0
     ? `${skipped} recording${skipped === 1 ? ' was' : 's were'} omitted or shortened to stay within the upload size limit; assess the audio provided.`
     : '';
-  const messages = buildSpeakingMessages(test, attempt, entries, uploadNote);
+  const messages = buildSpeakingMessages(test, attempt, entries, uploadNote, recordingMeta);
   const res = await chat({
     apiKey: settings.apiKey,
     model: settings.model || DEFAULT_AI_MODEL,

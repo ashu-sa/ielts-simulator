@@ -158,7 +158,7 @@ node scripts/build-ota.mjs
     - **Cambridge 20 & 21:** Reading now uses the same structured passage-left / question-forms-right layout as Cambridge 19 (passages and question groups converted from the supplied PDFs; original paper images remain available in Study resources). The old paper-mode text toggle (`src/data/paperReadingText.js`) remains as a fallback data source; occasional source typos from the PDFs may remain.
     - Copied text is trimmed and cleaned of wrapping quotes and trailing sentence punctuation before insertion (e.g. selecting `tournaments.` inserts `tournaments`). The in-app clipboard survives leaving/resuming the exam in the same session; the Paste pill appears whenever a gap-answer input is focused, including the note/table inputs on the C19 side.
 - **Writing** — 60-minute countdown, Task 1 and Task 2, live word counts, chart enlargement, auto-save, an estimated practice band with criterion-by-criterion feedback, and built-in **AI examiner grading** (OpenRouter, high reasoning) with the offline estimate kept as fallback.
-- **Speaking** — Parts 1–3 with realistic timers, a 1-minute Part 2 preparation phase that automatically starts the 2-minute long turn, optional microphone recording, a four-criterion self-assessment rubric, and built-in **AI examiner grading from your recorded audio**.
+- **Speaking** — an interactive **voice simulation**: the examiner asks each question aloud (device TTS), your microphone records only while you speak, the conversation moves on automatically, Part 2 runs the 1-minute prep + 1–2-minute long turn, and the AI examiner then grades every recorded answer. A self-assessment rubric remains as the fallback when AI grading is unavailable.
 
 ### Part mocks, custom mocks and individual parts — **Part mocks** hub (`/#/part-mocks`)
 
@@ -227,6 +227,17 @@ Writing and Speaking are graded by an **AI examiner** through **OpenRouter** usi
 8. **Audio handling:** recordings are stashed in memory and IndexedDB (`ielts-simulator-audio`) while waiting to be graded and deleted after a successful Speaking grade (Speaking Simulator keeps clips for replay/regrade until its result is deleted). If no recording exists, the result explains that AI Speaking grading needs audio and links to retake and record.
 9. **Errors:** invalid key (401), insufficient credits (402), rate limits (429), model/input errors, invalid JSON and network timeouts show a clear message with **Retry AI grading**. There is no Settings link; errors are resolved by retrying or by updating the build configuration. The existing fallback band stays visible.
 
+### Speaking voice simulation (`/exam/speaking/<test>` and `/part/speaking/<test>/<part>`)
+
+Speaking is no longer a page of static questions with a recorder. It behaves like an examiner in the room:
+
+1. **The examiner speaks.** Questions are read aloud with the browser/Android speech-synthesis voice (mute with **Voice off**; the transcript always stays on screen). Part 1 opens with the standard examiner warm-up (name, where you live, work/study) and then the book's topic questions; Part 3 opens with the examiner's transition into the discussion.
+2. **One question at a time, in a conversation feed.** Each examiner turn appears as a bubble; when you answer, your recorded answer appears under it with playback. The next question is asked automatically about two seconds after you stop speaking (or press **Next question**). **Repeat question** replays the current question.
+3. **Automatic voice recording.** `src/lib/speechVad.js` gates the microphone on speech energy, so silence while the examiner talks or while you think is not recorded. Each answer becomes its own 16 kHz WAV clip tagged with the question it answers. A live level meter and pulsing mic show when you are being recorded.
+4. **Part 2 keeps real exam timing.** The cue card is read aloud; you get one minute to prepare notes (**Your notes** are sent to the AI only as context), then the long turn starts at 00:00 and runs to two minutes. Both timers keep counting if you leave the tab.
+5. **AI grading at the end.** When you press **End & grade now** or finish the final part, the flow sends the examiner questions + your answer recordings (with their question text and timestamps) to the built-in OpenRouter model with high reasoning. You get the four criterion scores, band, strengths, improvements, feedback and an AI transcript of what you said. If grading fails you can **Retry AI grading** or **Rate myself instead** (the rubric + your recordings), so no sitting is lost.
+6. **Same result plumbing.** The AI band becomes the attempt band, so best bands, Dashboard, Tests page, Results, part aggregation and mock reports update automatically. Part practice (Part 1/2/3) uses the same simulation with only that part's questions.
+
 **Writing — offline heuristic estimate (fallback / when AI is off)**
 
 1. Each task is scored out of 9 on the four official criteria:
@@ -238,10 +249,10 @@ Writing and Speaking are graded by an **AI examiner** through **OpenRouter** usi
 3. The full Writing band combines the tasks the official way: **Task 1 × ⅓ + Task 2 × ⅔**, rounded to the nearest 0.5. For single-task practice, the task band is shown directly.
 4. Every Writing result shows the four criterion scores, what worked, how to raise the band, your answer, and the official candidate sample answer with the book's examiner comment.
 
-**Speaking — self-assessment against the four criteria (fallback / when AI is off)**
+**Speaking — self-assessment against the four criteria (fallback when AI grading fails or is unavailable)**
 
 1. Without AI grading, no audio leaves the browser tab and no speech-to-text or AI pronunciation analysis is performed. With AI grading enabled, recordings are sent to OpenRouter only when you save a result or click Grade with AI, as described above.
-2. After completing the full Speaking test or a single part, you rate yourself from 0 to 9 (in 0.5 steps) on **Fluency & Coherence, Lexical Resource, Grammatical Range & Accuracy, and Pronunciation**.
+2. If the AI examiner cannot grade (no key on the build, network error after retry, or you choose **Rate myself instead**), you rate yourself from 0 to 9 (in 0.5 steps) on **Fluency & Coherence, Lexical Resource, Grammatical Range & Accuracy, and Pronunciation**, with your recordings available to listen back.
 3. The Speaking band is the mean of those four ratings, rounded to the nearest half band. In a full mock, that band feeds into the overall band alongside the other three sections.
 4. Recording is optional; without AI grading it exists so you can listen back before rating yourself. With AI grading on, record at least one answer to receive an AI Speaking band.
 
@@ -367,7 +378,9 @@ src/
     ai.js          OpenRouter client (high reasoning + JSON mode), prompts, JSON validation, Writing/Speaking/Simulator AI graders, WAV encoder, build-time config
     speakingAudio.js  temporary in-memory + IndexedDB storage for Speaking recordings awaiting AI grading
     useAiGrading.js   result-page hook: auto-grade, retry, patch attempt band + ai result
-    speechVad.js      Speaking Simulator voice-activity recorder (Web Audio PCM → 16 kHz WAV answer clips)
+    speechVad.js      voice-activity recorder used by the Speaking simulation and Speaking Simulator (Web Audio PCM → 16 kHz WAV)
+    examinerVoice.js  examiner text-to-speech (question read aloud, voice selection, mute)
+    speakingPrompts.js examiner question queues for Part 1/2/3 (warm-up + book questions, cue card)
     simulatorStorage.js separate localStorage store for Speaking Simulator sessions
     useSimulatorGrading.js  result-page hook for two-sided simulator AI analysis/regrade
     hooks.js       deadline countdown + tick hook
@@ -398,7 +411,7 @@ tests/
 npm test
 ```
 
-Checks include: Cambridge 21 Listening structured data (4 tests × 4 parts × 10 questions, placeholders/items match ranges, answer letters belong to option boxes, perfect 40/40, Cambridge 19/20 listening untouched) and Speaking Simulator playlist data (59 unique videos, examiner transcripts present, caption segments sorted) and separate storage isolation from Cambridge book attempts; VAD helpers and simulator AI prompt/normalisation/audio message validation with mocked OpenRouter; every objective section covers questions 1–40 exactly once with a key; all-correct official keys yield 40/40 for every test (Cambridge 19, 20 and 21); structured Cambridge 20/21 Reading data validation (40 questions per test, passage mapping 13/13/14, placeholders/items match ranges, answer letters belong to options, passages present); Cambridge 20/21 official keys, part ranges, TRUE/FALSE/NOT GIVEN and two-letter either-order scoring; gap alternatives and partial credit; band conversion/rounding; part aggregation (Listening/Reading raw sums, Writing 1/3–2/3 weighting, Speaking average, partial progress, full-section best precedence); full-mock skip prefill and next-section/break routing; Writing evaluation edge cases; AI grading JSON parsing/validation, OpenRouter request/error mapping, Writing weighting/empty-task handling, Speaking multimodal audio messages and AI band normalisation (all with mocked OpenRouter responses — no real API key is used in tests).
+Checks include: Speaking voice-simulation prompt queues (warm-up + every book question, Part 2 cue card text, Part 3 transition, part practice isolation) and Cambridge 21 Listening structured data (4 tests × 4 parts × 10 questions, placeholders/items match ranges, answer letters belong to option boxes, perfect 40/40, Cambridge 19/20 listening untouched) and Speaking Simulator playlist data (59 unique videos, examiner transcripts present, caption segments sorted) and separate storage isolation from Cambridge book attempts; VAD helpers and simulator AI prompt/normalisation/audio message validation with mocked OpenRouter; every objective section covers questions 1–40 exactly once with a key; all-correct official keys yield 40/40 for every test (Cambridge 19, 20 and 21); structured Cambridge 20/21 Reading data validation (40 questions per test, passage mapping 13/13/14, placeholders/items match ranges, answer letters belong to options, passages present); Cambridge 20/21 official keys, part ranges, TRUE/FALSE/NOT GIVEN and two-letter either-order scoring; gap alternatives and partial credit; band conversion/rounding; part aggregation (Listening/Reading raw sums, Writing 1/3–2/3 weighting, Speaking average, partial progress, full-section best precedence); full-mock skip prefill and next-section/break routing; Writing evaluation edge cases; AI grading JSON parsing/validation, OpenRouter request/error mapping, Writing weighting/empty-task handling, Speaking multimodal audio messages and AI band normalisation (all with mocked OpenRouter responses — no real API key is used in tests).
 
 ## Source material
 
