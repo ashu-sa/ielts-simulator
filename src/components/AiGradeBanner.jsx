@@ -66,8 +66,8 @@ export default function AiGradeBanner({ attempt, state, onRegrade }) {
           <strong>AI examiner is grading your {sectionLabel}…</strong>
           <span>
             {section === 'speaking'
-              ? 'Listening to your recordings and scoring fluency, vocabulary, grammar and pronunciation — this can take 20–60 seconds.'
-              : 'Scoring the four IELTS criteria against the official band descriptors — usually 10–30 seconds.'}
+              ? 'Listening to your recordings and scoring fluency, vocabulary, grammar and pronunciation — usually 20–90 seconds.'
+              : 'Scoring the four IELTS criteria against the official band descriptors — usually 20–90 seconds; if the stronger model is busy it falls back automatically.'}
             {' '}Model: <code>{model}</code>
           </span>
         </div>

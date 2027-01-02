@@ -100,7 +100,7 @@ function AiAnalysisBanner({ attempt, state, onRegrade }) {
         <span className="ai-banner-icon"><Loader2 size={20} className="ai-spin" /></span>
         <div className="ai-banner-main">
           <strong>AI examiner is analysing both sides of the conversation…</strong>
-          <span>Reading the examiner’s questions and listening to your recorded answers to grade Fluency &amp; Coherence, Lexical Resource, Grammar and Pronunciation. This usually takes 20–60 seconds. Model: <code>{model}</code></span>
+          <span>Reading the examiner’s questions and listening to your recorded answers to grade Fluency &amp; Coherence, Lexical Resource, Grammar and Pronunciation. This usually takes 20–90 seconds. Model: <code>{model}</code></span>
         </div>
       </div>
     );

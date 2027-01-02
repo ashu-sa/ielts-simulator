@@ -11,7 +11,10 @@ export const AI_SETTINGS_KEY = 'ielts19.ai.v1';
 export const OPENROUTER_CHAT_URL = 'https://openrouter.ai/api/v1/chat/completions';
 export const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
 export const DEFAULT_AI_MODEL = 'google/gemini-3.1-flash-lite';
-export const DEFAULT_GEMINI_MODEL = 'gemini-3.1-flash-lite';
+// Stronger high-reasoning primary when configured via VITE_GEMINI_MODEL; the
+// fast GA model is always used as an automatic fallback for reliability.
+export const DEFAULT_GEMINI_MODEL = 'gemini-3.6-flash';
+export const GEMINI_FAST_FALLBACK_MODEL = 'gemini-3.1-flash-lite';
 export const DEFAULT_AI_REASONING = 'high';
 
 // Build-time configuration (Vite exposes VITE_* variables). The deployed web/OTA
@@ -27,7 +30,7 @@ export const EMBEDDED_AI_REASONING = String(ENV.VITE_OPENROUTER_REASONING || ENV
 export const AI_MODEL_PRESETS = [
   { id: 'google/gemini-3.1-flash-lite', label: 'Gemini 3.1 Flash Lite', note: 'Cheap & strong · high reasoning · audio + image + video' },
   { id: 'google/gemini-3-flash-preview', label: 'Gemini 3 Flash Preview', note: 'Stronger reasoning · audio + image + video' },
-  { id: 'google/gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash Lite', note: 'Newer Lite model · audio + image + video' },
+  { id: 'google/gemini-3.5-flash', label: 'Gemini 3.5 Flash', note: 'High reasoning · audio + image + video' },
 ];
 
 const WRITING_KEYS = ['task', 'coherence', 'lexis', 'grammar'];
@@ -382,19 +385,32 @@ export async function callGemini({
 export async function callAiChat(params = {}) {
   const provider = params.provider || (EMBEDDED_GEMINI_KEY ? 'google' : 'openrouter');
   if (provider === 'google') {
-    try {
-      return await callGemini({ ...params, apiKey: params.apiKey || EMBEDDED_GEMINI_KEY, model: params.model || EMBEDDED_GEMINI_MODEL });
-    } catch (err) {
-      if (EMBEDDED_AI_KEY && !params.fetchImpl) {
-        try {
-          const res = await callOpenRouter({ ...params, apiKey: EMBEDDED_AI_KEY, model: EMBEDDED_AI_MODEL });
-          return { ...res, provider: 'openrouter', fallbackFrom: err.message };
-        } catch (fallbackErr) {
-          throw new Error(`${err.message} OpenRouter fallback also failed: ${fallbackErr.message}`);
-        }
+    const apiKey = params.apiKey || EMBEDDED_GEMINI_KEY;
+    const primary = params.model || EMBEDDED_GEMINI_MODEL || DEFAULT_GEMINI_MODEL;
+    const chain = [primary];
+    if (primary !== GEMINI_FAST_FALLBACK_MODEL) chain.push(GEMINI_FAST_FALLBACK_MODEL);
+    let lastErr = null;
+    for (let i = 0; i < chain.length; i += 1) {
+      const model = chain[i];
+      // Cap the stronger primary so a slow/stalled model falls back promptly.
+      const timeoutMs = i === 0 && chain.length > 1
+        ? Math.min(Number(params.timeoutMs) || 120000, 60000)
+        : params.timeoutMs;
+      try {
+        return await callGemini({ ...params, apiKey, model, timeoutMs });
+      } catch (err) {
+        lastErr = err;
       }
-      throw err;
     }
+    if (!params.fetchImpl && EMBEDDED_AI_KEY) {
+      try {
+        const res = await callOpenRouter({ ...params, apiKey: EMBEDDED_AI_KEY, model: EMBEDDED_AI_MODEL });
+        return { ...res, provider: 'openrouter', fallbackFrom: lastErr?.message };
+      } catch (fallbackErr) {
+        throw new Error(`${lastErr?.message || 'Gemini request failed.'} OpenRouter fallback also failed: ${fallbackErr.message}`);
+      }
+    }
+    throw lastErr || new Error('Gemini request failed.');
   }
   const res = await callOpenRouter(params);
   return { ...res, provider: 'openrouter' };

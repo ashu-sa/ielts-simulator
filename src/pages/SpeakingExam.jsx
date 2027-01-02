@@ -474,7 +474,7 @@ export default function SpeakingExam({ testId, test, mockId, practicePart = null
           <p>
             {error
               ? grading.error
-              : `Listening to your ${segments.length} recorded answer${segments.length === 1 ? '' : 's'} (${Math.round(totalSeconds)}s of speech), transcribing them and scoring the four IELTS criteria. This usually takes 20–60 seconds.`}
+              : `Listening to your ${segments.length} recorded answer${segments.length === 1 ? '' : 's'} (${Math.round(totalSeconds)}s of speech), transcribing them and scoring the four IELTS criteria. This usually takes 20–90 seconds.`}
           </p>
           {!error && (
             <div className="voice-grading-steps">
