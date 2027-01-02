@@ -54,7 +54,7 @@ export function useSimulatorGrading(attempt, onUpdated) {
       const message = err?.message || String(err) || 'AI grading failed.';
       const errorAi = {
         status: 'error',
-        provider: 'openrouter',
+        provider: settings.provider || 'openrouter',
         model: settings.model,
         error: message,
         failedAt: new Date().toISOString(),

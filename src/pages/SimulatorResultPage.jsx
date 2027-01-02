@@ -69,7 +69,7 @@ function AiAnalysisBanner({ attempt, state, onRegrade }) {
   const status = state?.status || 'idle';
   const ai = state?.ai;
   const recs = attempt.speaking?.recordingsCount || 0;
-  const model = ai?.model || attempt.ai?.model || 'OpenRouter model';
+  const model = ai?.model || attempt.ai?.model || 'AI model';
 
   if (status === 'disabled') {
     return (
@@ -88,7 +88,7 @@ function AiAnalysisBanner({ attempt, state, onRegrade }) {
         <span className="ai-banner-icon"><Sparkles size={19} /></span>
         <div className="ai-banner-main">
           <strong>Grade this Speaking Simulator session with AI</strong>
-          <span>Send the examiner transcript and your {recs} recorded answer{recs === 1 ? '' : 's'} to <code>{model}</code> on OpenRouter. AI will analyse both sides of the conversation, transcribe your speech and score the four IELTS criteria.</span>
+          <span>Send the examiner transcript and your {recs} recorded answer{recs === 1 ? '' : 's'} to the AI examiner (<code>{model}</code>). AI will analyse both sides of the conversation, transcribe your speech and score the four IELTS criteria.</span>
         </div>
         <button type="button" className="btn btn-accent btn-sm" onClick={() => onRegrade?.()}><Sparkles size={14} /> Grade with AI</button>
       </div>

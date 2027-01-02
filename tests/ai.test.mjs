@@ -210,3 +210,93 @@ test('gradeSpeakingAttempt builds multimodal audio messages and returns criteria
 
   await assert.rejects(() => ai.gradeSpeakingAttempt(testData, attempt, [], { apiKey: 'k', model: 'm' }, { callChat: mockChat }), /No audio recording/);
 });
+
+test('getAiSettings defaults to OpenRouter when no build key is embedded (test environment)', () => {
+  localStorage.clear();
+  const s = ai.getAiSettings();
+  assert.equal(s.provider, 'openrouter');
+  assert.equal(s.embedded, false);
+  assert.equal(ai.isAiConfigured(s), false);
+});
+
+test('callGemini translates system, image and audio parts into generateContent and parses thought-free text', async () => {
+  let captured = null;
+  const fetchMock = async (url, init) => {
+    captured = { url, init };
+    return new Response(JSON.stringify({
+      modelVersion: 'gemini-3.1-flash-lite',
+      candidates: [{
+        finishReason: 'STOP',
+        content: { parts: [
+          { text: 'hidden reasoning', thought: true },
+          { text: '{"band": 7.5, "criteria": {"fluency": 7.5}}' },
+        ] },
+      }],
+      usageMetadata: { promptTokenCount: 120, candidatesTokenCount: 30, thoughtsTokenCount: 200, totalTokenCount: 350 },
+    }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  };
+  const res = await ai.callGemini({
+    apiKey: 'gem-key',
+    model: ai.DEFAULT_GEMINI_MODEL,
+    maxTokens: 8000,
+    temperature: 0.1,
+    reasoning: { effort: 'high' },
+    responseFormat: { type: 'json_object' },
+    messages: [
+      { role: 'system', content: 'You are an IELTS examiner.' },
+      { role: 'user', content: [
+        { type: 'text', text: 'Grade this.' },
+        { type: 'image_url', image_url: { url: 'data:image/png;base64,QUJD' } },
+        { type: 'input_audio', input_audio: { data: 'UklGRg==', format: 'wav' } },
+      ] },
+    ],
+    fetchImpl: fetchMock,
+  });
+  assert.equal(captured.url, `${ai.GEMINI_API_BASE}/${ai.DEFAULT_GEMINI_MODEL}:generateContent`);
+  assert.equal(captured.init.headers['x-goog-api-key'], 'gem-key');
+  const body = JSON.parse(captured.init.body);
+  assert.equal(body.systemInstruction.parts[0].text, 'You are an IELTS examiner.');
+  assert.equal(body.contents.length, 1);
+  assert.equal(body.contents[0].role, 'user');
+  assert.deepEqual(body.contents[0].parts[0], { text: 'Grade this.' });
+  assert.deepEqual(body.contents[0].parts[1], { inline_data: { mime_type: 'image/png', data: 'QUJD' } });
+  assert.deepEqual(body.contents[0].parts[2], { inline_data: { mime_type: 'audio/wav', data: 'UklGRg==' } });
+  assert.equal(body.generationConfig.responseMimeType, 'application/json');
+  assert.equal(body.generationConfig.maxOutputTokens, 8000);
+  assert.deepEqual(body.generationConfig.thinkingConfig, { thinkingLevel: 'high' });
+  assert.equal(res.text, '{"band": 7.5, "criteria": {"fluency": 7.5}}');
+  assert.equal(res.provider, 'google');
+  assert.equal(res.model, 'gemini-3.1-flash-lite');
+  assert.equal(res.usage.total_tokens, 350);
+  assert.equal(res.usage.reasoning_tokens, 200);
+});
+
+test('callGemini maps errors and empty responses', async () => {
+  const err = (status, body) => async () => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+  await assert.rejects(() => ai.callGemini({ apiKey: 'k', messages: [], fetchImpl: err(400, { error: { code: 400, message: 'API key not valid. Please pass a valid API key.', status: 'INVALID_ARGUMENT' } }) }), /rejected the API key \(400\)/);
+  await assert.rejects(() => ai.callGemini({ apiKey: 'k', messages: [], fetchImpl: err(403, { error: { code: 403, message: 'quota exceeded', status: 'PERMISSION_DENIED' } }) }), /quota or billing limit reached/);
+  await assert.rejects(() => ai.callGemini({ apiKey: 'k', messages: [], fetchImpl: err(429, { error: { code: 429, message: 'Resource exhausted' } }) }), /rate-limited|quota is exhausted \(429\)/);
+  await assert.rejects(() => ai.callGemini({ apiKey: 'k', model: 'gemini-404', messages: [], fetchImpl: err(404, { error: { code: 404, message: 'not found' } }) }), /gemini-404.*not found/);
+  const maxTokens = async () => new Response(JSON.stringify({ candidates: [{ finishReason: 'MAX_TOKENS', content: { parts: [{ text: 'thinking...', thought: true }] } }] }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  await assert.rejects(() => ai.callGemini({ apiKey: 'k', messages: [], fetchImpl: maxTokens }), /ran out of output tokens/);
+  const blocked = async () => new Response(JSON.stringify({ promptFeedback: { blockReason: 'SAFETY' } }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  await assert.rejects(() => ai.callGemini({ apiKey: 'k', messages: [], fetchImpl: blocked }), /blocked this request \(SAFETY\)/);
+  await assert.rejects(() => ai.callGemini({ apiKey: '', messages: [] }), /API key is missing/);
+});
+
+test('callAiChat routes by provider: google → Gemini, openrouter → OpenRouter', async () => {
+  const calls = [];
+  const fetchMock = async (url, init) => {
+    calls.push({ url, init });
+    if (url.includes('generativelanguage.googleapis.com')) {
+      return new Response(JSON.stringify({ candidates: [{ finishReason: 'STOP', content: { parts: [{ text: '{"ok": true}' }] } }] }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }
+    return new Response(JSON.stringify({ choices: [{ message: { content: '{"ok": false}' } }] }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  };
+  const g = await ai.callAiChat({ provider: 'google', apiKey: 'gem', model: 'gemini-3.1-flash-lite', messages: [{ role: 'user', content: 'hi' }], fetchImpl: fetchMock });
+  assert.equal(g.provider, 'google');
+  assert.match(calls[0].url, /generativelanguage\.googleapis\.com/);
+  const o = await ai.callAiChat({ provider: 'openrouter', apiKey: 'or', model: 'google/gemini-3.1-flash-lite', messages: [{ role: 'user', content: 'hi' }], fetchImpl: fetchMock });
+  assert.equal(o.provider, 'openrouter');
+  assert.match(calls[1].url, /openrouter\.ai/);
+});

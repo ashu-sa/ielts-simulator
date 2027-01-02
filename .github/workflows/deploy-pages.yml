@@ -35,6 +35,8 @@ jobs:
 
       - name: Build web app and OTA bundle
         env:
+          VITE_GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          VITE_GEMINI_MODEL: gemini-3.1-flash-lite
           VITE_OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           VITE_OPENROUTER_MODEL: google/gemini-3.1-flash-lite
           VITE_OPENROUTER_REASONING: high

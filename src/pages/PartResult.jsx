@@ -313,12 +313,6 @@ export default function PartResult({ attempt, test, onDelete = null }) {
               <ul>{(ai.improvements || []).map((s, i) => <li key={i}>{s}</li>)}</ul>
             </div>
           </div>
-          {ai.transcript && (
-            <details className="ai-transcript" open>
-              <summary>AI transcript of your answers</summary>
-              <p>{ai.transcript}</p>
-            </details>
-          )}
         </section>
       )}
     </div>

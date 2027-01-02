@@ -51,7 +51,7 @@ export default function AiGradeBanner({ attempt, state, onRegrade }) {
         <span className="ai-banner-icon"><Sparkles size={19} /></span>
         <div className="ai-banner-main">
           <strong>Grade this Writing with AI</strong>
-          <span>Send your answer{isPart && attempt.partNo === 1 ? ' and the Task 1 chart' : ''} to <code>{model}</code> on OpenRouter for an examiner-style band, four criterion scores and specific feedback. Your existing offline estimate is kept as a fallback.</span>
+          <span>Send your answer{isPart && attempt.partNo === 1 ? ' and the Task 1 chart' : ''} to the AI examiner (<code>{model}</code>) for an examiner-style band, four criterion scores and specific feedback. Your existing offline estimate is kept as a fallback.</span>
         </div>
         <button type="button" className="btn btn-accent btn-sm" onClick={() => onRegrade?.()}><Sparkles size={14} /> Grade with AI</button>
       </div>

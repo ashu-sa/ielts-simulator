@@ -62,7 +62,7 @@ export default function SpeakingSimulatorPage() {
           <div className="sim-hero-stats">
             <span><Video size={15} /> {SPEAKING_SIMULATOR_VIDEOS.length} examiner videos</span>
             <span><Mic size={15} /> Auto voice recording when you speak</span>
-            <span><Sparkles size={15} /> AI grades both sides with OpenRouter</span>
+            <span><Sparkles size={15} /> AI grades both sides</span>
           </div>
         </div>
         <div className="sim-hero-side">
