@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft, ArrowRight, BookOpen, Check, CheckCircle2, ChevronDown, CircleAlert, Clock3,
@@ -14,6 +14,8 @@ import { SECTION_META, SECTION_ORDER } from '../data/tests.js';
 import { CRITERIA_SHORT } from '../lib/labels.js';
 import PartResult from './PartResult.jsx';
 import { mockNextPath } from '../lib/mockFlow.js';
+import AiGradeBanner from '../components/AiGradeBanner.jsx';
+import { useAiGrading } from '../lib/useAiGrading.js';
 
 const SECTION_ICON = { listening: Headphones, reading: BookOpen, writing: PenLine, speaking: Mic };
 
@@ -184,23 +186,27 @@ function CriterionBars({ criteria, labels }) {
 function WritingResult({ attempt, test }) {
   const ev = attempt.writing.evaluation;
   const responses = attempt.writing.responses;
+  const ai = attempt.ai?.status === 'done' && attempt.ai.kind === 'writing' ? attempt.ai : null;
+  const taskBand = (no) => ai?.tasks?.[no]?.band ?? ev.tasks[no].band;
   return (
     <>
       <section className="result-hero writing-hero">
         <div className="result-hero-copy">
           <div className="eyebrow">Test {attempt.testId} · Writing</div>
           <h1>Writing submitted.</h1>
-          <p className="result-sub">{formatDateTime(attempt.date)} · {attempt.autoSubmitted ? 'Submitted automatically when time ran out' : 'Submitted by you'} · {ev.wordCount} words in total</p>
+          <p className="result-sub">{formatDateTime(attempt.date)} · {attempt.autoSubmitted ? 'Submitted automatically when time ran out' : 'Submitted by you'} · {ev.wordCount} words in total{ai ? ` · AI graded by ${ai.model}` : ''}</p>
           <div className="result-score-line">
-            <div><strong>Task 1 · {ev.tasks[1].band.toFixed(1)}</strong><span>{ev.tasks[1].wordCount} words · weight ⅓</span></div>
-            <div><strong>Task 2 · {ev.tasks[2].band.toFixed(1)}</strong><span>{ev.tasks[2].wordCount} words · weight ⅔</span></div>
-            <div><strong>{getBandDescriptor(attempt.band)}</strong><span>estimated descriptor</span></div>
+            <div><strong>Task 1 · {taskBand(1).toFixed(1)}</strong><span>{ev.tasks[1].wordCount} words · weight ⅓</span></div>
+            <div><strong>Task 2 · {taskBand(2).toFixed(1)}</strong><span>{ev.tasks[2].wordCount} words · weight ⅔</span></div>
+            <div><strong>{getBandDescriptor(attempt.band)}</strong><span>{ai ? 'AI-graded descriptor' : 'estimated descriptor'}</span></div>
           </div>
           <div className="readiness-box subtle">
             <CircleAlert size={17} />
             <div>
-              <strong>Estimated practice band — not an official IELTS score</strong>
-              <span>Calculated offline from length, task coverage, organisation, vocabulary range and grammar patterns. Use it as a revision guide alongside the sample answers below.</span>
+              <strong>{ai ? 'AI-graded practice band — not an official IELTS score' : 'Estimated practice band — not an official IELTS score'}</strong>
+              <span>{ai
+                ? `Graded by ${ai.model} on ${formatDateTime(ai.gradedAt)} against the four IELTS Writing criteria. Task 1 counts ⅓ and Task 2 counts ⅔. The offline estimate is kept as a fallback.`
+                : 'Calculated offline from length, task coverage, organisation, vocabulary range and grammar patterns. Use it as a revision guide alongside the sample answers below.'}</span>
             </div>
           </div>
           <div className="hero-actions">
@@ -209,8 +215,8 @@ function WritingResult({ attempt, test }) {
           </div>
         </div>
         <div className="result-hero-ring">
-          <BandRing value={attempt.band} size={210} stroke={13} label="writing band" sublabel="estimated" color="#ffb36b" track="rgba(255,255,255,.13)" />
-          <span className="ring-caption">Task 2 counts twice as much as Task 1</span>
+          <BandRing value={attempt.band} size={210} stroke={13} label="writing band" sublabel={ai ? 'AI graded' : 'estimated'} color="#ffb36b" track="rgba(255,255,255,.13)" />
+          <span className="ring-caption">{ai ? 'AI examiner · Task 2 counts twice as much as Task 1' : 'Task 2 counts twice as much as Task 1'}</span>
         </div>
       </section>
 
@@ -218,17 +224,23 @@ function WritingResult({ attempt, test }) {
         {[1, 2].map((no) => {
           const task = test.writing.tasks.find((t) => t.id === no);
           const e = ev.tasks[no];
+          const te = ai?.tasks?.[no] || null;
+          const criteria = te?.criteria || e.criteria;
+          const strengths = te?.strengths?.length ? te.strengths : e.strengths;
+          const improvements = te?.improvements?.length ? te.improvements : e.improvements;
+          const band = te?.band ?? e.band;
           const response = responses[no] || '';
           return (
             <section className="panel writing-task-result" key={no}>
               <div className="panel-head">
                 <div>
                   <div className="eyebrow">Writing Task {no}</div>
-                  <h2>{e.band.toFixed(1)} <small>estimated task band</small></h2>
+                  <h2>{band.toFixed(1)} <small>{te ? 'AI-graded task band' : 'estimated task band'}</small></h2>
                 </div>
                 <div className={`word-badge ${e.underLength ? 'under' : 'ok'}`}>{e.wordCount} words <small>min {e.minWords}</small></div>
               </div>
-              <CriterionBars criteria={e.criteria} labels={e.criteriaLabels} />
+              {te?.feedback && <p className="ai-task-feedback">{te.feedback}</p>}
+              <CriterionBars criteria={criteria} labels={e.criteriaLabels} />
               <div className="stats-strip">
                 <span><strong>{e.stats.paragraphs}</strong> paragraph{e.stats.paragraphs === 1 ? '' : 's'}</span>
                 <span><strong>{e.stats.sentences}</strong> sentences</span>
@@ -237,12 +249,12 @@ function WritingResult({ attempt, test }) {
               </div>
               <div className="feedback-grid">
                 <div className="feedback-col good">
-                  <h4><CheckCircle2 size={16} /> What works</h4>
-                  {e.strengths.length ? <ul>{e.strengths.map((s, i) => <li key={i}>{s}</li>)}</ul> : <p className="muted-note">Keep writing — strengths will appear as the answer develops.</p>}
+                  <h4><CheckCircle2 size={16} /> {te ? 'What works · AI examiner' : 'What works'}</h4>
+                  {strengths.length ? <ul>{strengths.map((s, i) => <li key={i}>{s}</li>)}</ul> : <p className="muted-note">Keep writing — strengths will appear as the answer develops.</p>}
                 </div>
                 <div className="feedback-col improve">
-                  <h4><Target size={16} /> How to raise it</h4>
-                  <ul>{e.improvements.map((s, i) => <li key={i}>{s}</li>)}</ul>
+                  <h4><Target size={16} /> {te ? 'How to raise it · AI examiner' : 'How to raise it'}</h4>
+                  <ul>{improvements.map((s, i) => <li key={i}>{s}</li>)}</ul>
                 </div>
               </div>
 
@@ -276,23 +288,29 @@ function WritingResult({ attempt, test }) {
 
 function SpeakingResult({ attempt }) {
   const sp = attempt.speaking;
+  const ai = attempt.ai?.status === 'done' && attempt.ai.kind === 'speaking' ? attempt.ai : null;
+  const ratings = ai?.criteria || sp.ratings;
+  const allSelf = CRITERIA_SHORT.every((c) => Number(sp.ratings?.[c.key]) > 0);
+  const selfBand = allSelf ? (CRITERIA_SHORT.reduce((sum, c) => sum + Number(sp.ratings[c.key]), 0) / CRITERIA_SHORT.length) : null;
   return (
     <>
       <section className="result-hero speaking-hero">
         <div className="result-hero-copy">
           <div className="eyebrow">Test {attempt.testId} · Speaking</div>
           <h1>Speaking complete.</h1>
-          <p className="result-sub">{formatDateTime(attempt.date)} · Self-assessed using the four IELTS criteria</p>
+          <p className="result-sub">{formatDateTime(attempt.date)} · {ai ? `AI graded by ${ai.model} from your recordings` : 'Self-assessed using the four IELTS criteria'}</p>
           <div className="result-score-line">
             {CRITERIA_SHORT.map((c) => (
-              <div key={c.key}><strong>{Number(sp.ratings[c.key]).toFixed(1)}</strong><span>{c.label}</span></div>
+              <div key={c.key}><strong>{Number(ratings[c.key]).toFixed(1)}</strong><span>{c.label}</span></div>
             ))}
           </div>
           <div className="readiness-box subtle">
             <CircleAlert size={17} />
             <div>
-              <strong>Self-assessed band — not an official IELTS score</strong>
-              <span>The band is the average of your four criterion ratings, rounded to the nearest 0.5. It reflects your own judgement of fluency, vocabulary, grammar and pronunciation.</span>
+              <strong>{ai ? 'AI-graded practice band — not an official IELTS score' : 'Self-assessed band — not an official IELTS score'}</strong>
+              <span>{ai
+                ? `Graded by ${ai.model} on ${formatDateTime(ai.gradedAt)} from ${ai.audio?.recordings || 1} recording${(ai.audio?.recordings || 1) === 1 ? '' : 's'}. Fluency, lexical resource, grammar and pronunciation were assessed from your spoken audio. ${selfBand != null ? `Your self-rating was Band ${selfBand.toFixed(1)}.` : ''}`
+                : 'The band is the average of your four criterion ratings, rounded to the nearest 0.5. It reflects your own judgement of fluency, vocabulary, grammar and pronunciation.'}</span>
             </div>
           </div>
           <div className="hero-actions">
@@ -301,22 +319,25 @@ function SpeakingResult({ attempt }) {
           </div>
         </div>
         <div className="result-hero-ring">
-          <BandRing value={attempt.band} size={210} stroke={13} label="speaking band" sublabel="self-assessed" color="#87d8ff" track="rgba(255,255,255,.13)" />
-          <span className="ring-caption">Average of four equally weighted criteria</span>
+          <BandRing value={attempt.band} size={210} stroke={13} label="speaking band" sublabel={ai ? 'AI graded' : 'self-assessed'} color="#87d8ff" track="rgba(255,255,255,.13)" />
+          <span className="ring-caption">{ai ? 'AI examiner · four equally weighted criteria' : 'Average of four equally weighted criteria'}</span>
         </div>
       </section>
 
       <div className="result-grid">
         <section className="panel">
-          <div className="panel-head"><div><div className="eyebrow">Your ratings</div><h2>Criterion breakdown</h2></div></div>
+          <div className="panel-head"><div><div className="eyebrow">{ai ? 'AI examiner scores' : 'Your ratings'}</div><h2>Criterion breakdown</h2></div></div>
           <div className="speaking-rating-list">
             {CRITERIA_SHORT.map((c) => (
               <div className="speaking-rating-row" key={c.key}>
-                <div className="speaking-rating-head"><div><strong>{c.label}</strong><span>{c.hint}</span></div><b>{Number(sp.ratings[c.key]).toFixed(1)}</b></div>
-                <div className="bar-track"><div className="bar-fill" style={{ width: `${(sp.ratings[c.key] / 9) * 100}%`, background: 'var(--sky)' }} /></div>
+                <div className="speaking-rating-head"><div><strong>{c.label}</strong><span>{c.hint}</span></div><b>{Number(ratings[c.key]).toFixed(1)}</b></div>
+                <div className="bar-track"><div className="bar-fill" style={{ width: `${(ratings[c.key] / 9) * 100}%`, background: 'var(--sky)' }} /></div>
               </div>
             ))}
           </div>
+          {ai && selfBand != null && (
+            <p className="ai-self-compare">Your self-assessment: Band {selfBand.toFixed(1)} ({CRITERIA_SHORT.map((c) => `${Number(sp.ratings[c.key]).toFixed(1)}`).join(' / ')}). The AI band is used as the result.</p>
+          )}
         </section>
         <section className="panel next-panel">
           <div className="eyebrow">Make it count</div>
@@ -329,6 +350,23 @@ function SpeakingResult({ attempt }) {
           {sp.notes && <div className="notes-review" style={{ marginTop: 18 }}><h3>Your Part 2 notes</h3><p>{sp.notes}</p></div>}
         </section>
       </div>
+
+      {ai && (
+        <section className="panel ai-feedback-panel">
+          <div className="panel-head"><div><div className="eyebrow">AI examiner feedback</div><h2>What the examiner heard</h2></div></div>
+          {ai.feedback && <p className="ai-feedback-summary">{ai.feedback}</p>}
+          <div className="feedback-grid">
+            <div className="feedback-col good">
+              <h4><CheckCircle2 size={16} /> Strengths</h4>
+              <ul>{(ai.strengths || []).map((s, i) => <li key={i}>{s}</li>)}</ul>
+            </div>
+            <div className="feedback-col improve">
+              <h4><Target size={16} /> How to raise it</h4>
+              <ul>{(ai.improvements || []).map((s, i) => <li key={i}>{s}</li>)}</ul>
+            </div>
+          </div>
+        </section>
+      )}
     </>
   );
 }
@@ -336,7 +374,9 @@ function SpeakingResult({ attempt }) {
 export default function ResultPage() {
   const { attemptId } = useParams();
   const navigate = useNavigate();
-  const attempt = useMemo(() => getAttempt(attemptId), [attemptId]);
+  const [attempt, setAttempt] = useState(() => getAttempt(attemptId));
+  useEffect(() => { setAttempt(getAttempt(attemptId)); }, [attemptId]);
+  const aiGrade = useAiGrading(attempt, setAttempt);
   const test = attempt ? getTestByBook(attempt.book || 19, attempt.testId) : null;
   const [deleteOpen, setDeleteOpen] = useState(false);
   if (!attempt || !test) {
@@ -382,6 +422,7 @@ export default function ResultPage() {
     return (
       <div className="part-result-wrap">
         <MockBanner attempt={attempt} testId={attempt.testId} />
+        <AiGradeBanner attempt={attempt} state={aiGrade.state} onRegrade={aiGrade.run} />
         <PartResult attempt={attempt} test={test} onDelete={() => setDeleteOpen(true)} />
         {deleteModal}
       </div>
@@ -398,6 +439,7 @@ export default function ResultPage() {
         </div>
       </div>
       <MockBanner attempt={attempt} testId={attempt.testId} />
+      <AiGradeBanner attempt={attempt} state={aiGrade.state} onRegrade={aiGrade.run} />
       {attempt.section === 'listening' || attempt.section === 'reading' ? <ObjectiveResult attempt={attempt} test={test} /> : null}
       {attempt.section === 'writing' ? <WritingResult attempt={attempt} test={test} /> : null}
       {attempt.section === 'speaking' ? <SpeakingResult attempt={attempt} test={test} /> : null}

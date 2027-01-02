@@ -1,6 +1,7 @@
 // Local persistence for attempts, drafts and the full-mock flow.
 
 import { partBandEquivalent, rawToBand, roundHalf } from './band.js';
+import { clearSpeakingAudio, deleteSpeakingAudio } from './speakingAudio.js';
 
 const ATTEMPTS_KEY = 'ielts19.attempts.v1';
 const MOCKS_KEY = 'ielts19.mocks.v1';
@@ -77,6 +78,23 @@ export function saveAttempt(attempt) {
 
 export function getAttempt(id) {
   return getAttempts().find((a) => a.id === id) || null;
+}
+
+// Patch one attempt in place (used by AI grading to add the AI evaluation and
+// updated band). Accepts an object or an updater function. Returns the saved
+// attempt, or null when it no longer exists.
+export function updateAttempt(id, patch) {
+  if (!id) return null;
+  const list = getAttempts();
+  const idx = list.findIndex((a) => a.id === id);
+  if (idx === -1) return null;
+  const current = list[idx];
+  const next = typeof patch === 'function' ? patch(current) : { ...current, ...patch };
+  if (!next || typeof next !== 'object') return null;
+  const saved = { ...next, id: current.id, book: attemptBook(current) };
+  list[idx] = saved;
+  writeJson(ATTEMPTS_KEY, list);
+  return saved;
 }
 
 const PART_TOTALS = { listening: 4, reading: 3, writing: 2, speaking: 3 };
@@ -224,6 +242,7 @@ export function clearAllData() {
   } catch {
     // ignore
   }
+  clearSpeakingAudio().catch(() => {});
 }
 
 // ---------- In-progress section sessions ----------
@@ -503,6 +522,7 @@ export function deleteAttempt(id) {
   if (!list.some((a) => a.id === id)) return false;
   writeJson(ATTEMPTS_KEY, list.filter((a) => a.id !== id));
   detachAttemptsFromMocks(new Set([id]));
+  deleteSpeakingAudio(id).catch(() => {});
   return true;
 }
 
@@ -514,7 +534,9 @@ export function deleteAllAttemptsForBook(book) {
   const list = getAttempts();
   const keep = list.filter((a) => attemptBook(a) !== target);
   const removedAttempts = list.length - keep.length;
+  const removedIds = list.filter((a) => attemptBook(a) === target).map((a) => a.id);
   writeJson(ATTEMPTS_KEY, keep);
+  removedIds.forEach((id) => { deleteSpeakingAudio(id).catch(() => {}); });
   const mocks = getMocks();
   const removedMocks = mocks.filter((m) => m.book === target);
   if (removedMocks.length) {

@@ -119,7 +119,7 @@ export default function ResultsPage() {
                       <span>{formatDateTime(a.date)} {a.mockId ? '· Mock' : ''} {a.scope === 'part' ? '· Part practice' : ''} {a.autoSubmitted ? '· Auto-submitted' : ''}</span>
                     </div>
                     <div className="attempt-detail">
-                      {a.section === 'listening' || a.section === 'reading' ? `${a.raw} / ${a.total} correct${a.scope === 'part' ? ' · band equiv.' : ''}` : a.section === 'writing' ? `${a.writing.evaluation?.wordCount ?? a.writing.wordCount ?? 0} words · estimated` : 'Self-assessed'}
+                      {a.section === 'listening' || a.section === 'reading' ? `${a.raw} / ${a.total} correct${a.scope === 'part' ? ' · band equiv.' : ''}` : a.section === 'writing' ? `${a.writing.evaluation?.wordCount ?? a.writing.wordCount ?? 0} words · ${a.ai?.status === 'done' ? 'AI graded' : 'estimated'}` : `${a.ai?.status === 'done' ? 'AI graded' : 'Self-assessed'}`}
                     </div>
                     <div className="attempt-band" style={{ color: bandColor(a.band) }}><strong>{a.band.toFixed(1)}</strong><small>band</small></div>
                     <ArrowUpRight size={17} className="recent-arrow" />

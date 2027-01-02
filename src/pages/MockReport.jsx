@@ -106,11 +106,14 @@ export default function MockReport() {
           const a = attempts[s];
           const meta = SECTION_META[s];
           const Icon = SectionIcon[s];
+          const aiDone = a.ai?.status === 'done' && a.ai.kind === s;
+          const t1Band = aiDone && s === 'writing' ? a.ai.tasks?.[1]?.band : a.writing?.evaluation?.tasks?.[1]?.band;
+          const t2Band = aiDone && s === 'writing' ? a.ai.tasks?.[2]?.band : a.writing?.evaluation?.tasks?.[2]?.band;
           const extra = s === 'listening' || s === 'reading'
-            ? `${a.raw} / ${a.total} correct`
+            ? `${a.raw} / ${a.total} correct${aiDone ? ' · AI graded' : ''}`
             : s === 'writing'
-              ? `Task 1 ${a.writing.evaluation.tasks[1].band.toFixed(1)} · Task 2 ${a.writing.evaluation.tasks[2].band.toFixed(1)}`
-              : 'Self-assessed · 4 criteria';
+              ? `Task 1 ${Number(t1Band).toFixed(1)} · Task 2 ${Number(t2Band).toFixed(1)}${aiDone ? ' · AI graded' : ''}`
+              : aiDone ? 'AI graded · 4 criteria' : 'Self-assessed · 4 criteria';
           return (
             <Link to={`/result/${a.id}`} className="mock-skill-card" key={s}>
               <div className="mock-skill-top">

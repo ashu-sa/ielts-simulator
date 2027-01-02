@@ -1,7 +1,7 @@
 import React, { useEffect } from 'react';
 import { HashRouter, Link, Navigate, NavLink, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import {
-  BookOpenCheck, ChartNoAxesColumnIncreasing, Layers3, LayoutDashboard, ShieldCheck, Sparkles, StickyNote,
+  BookOpenCheck, ChartNoAxesColumnIncreasing, Layers3, LayoutDashboard, Settings, ShieldCheck, Sparkles, StickyNote,
 } from 'lucide-react';
 import BookSwitcher from './components/BookSwitcher.jsx';
 import UpdateNotice from './components/UpdateNotice.jsx';
@@ -22,6 +22,7 @@ import MockReport from './pages/MockReport.jsx';
 import ResourcesPage from './pages/ResourcesPage.jsx';
 import StickyNotesPage from './pages/StickyNotesPage.jsx';
 import MockBreakPage from './pages/MockBreakPage.jsx';
+import SettingsPage from './pages/SettingsPage.jsx';
 
 const NAV = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
@@ -30,6 +31,7 @@ const NAV = [
   { to: '/notes', label: 'Sticky notes', icon: StickyNote },
   { to: '/results', label: 'Results', icon: ChartNoAxesColumnIncreasing },
   { to: '/resources', label: 'Study resources', icon: Sparkles },
+  { to: '/settings', label: 'AI grading', icon: Settings },
 ];
 
 function LegacyFlashcardsRedirect() {
@@ -57,6 +59,7 @@ function AppShell() {
     '/notes': 'Sticky notes & tips',
     '/results': 'Results',
     '/resources': 'Study resources',
+    '/settings': 'AI grading settings',
   };
   const title = location.pathname.startsWith('/test/') ? 'Test overview' : location.pathname.startsWith('/result/') ? 'Result' : location.pathname.startsWith('/mock-report/') ? 'Mock report' : titleMap[location.pathname] || 'IELTS Simulator';
 
@@ -118,7 +121,7 @@ function AppShell() {
         </main>
         <footer className="app-footer">
           <span>IELTS Simulator · {info.edition} practice</span>
-          <span>Listening &amp; Reading marked against the official key. Writing &amp; Speaking bands are practice estimates.</span>
+          <span>Listening &amp; Reading: official answer key. Writing &amp; Speaking: AI-graded with your OpenRouter key or practice estimates.</span>
         </footer>
       </div>
     </div>
@@ -157,6 +160,7 @@ export default function App() {
           <Route path="/mock-report/:mockId" element={<MockReport />} />
           <Route path="/resources" element={<ResourcesPage />} />
           <Route path="/notes" element={<StickyNotesPage />} />
+          <Route path="/settings" element={<SettingsPage />} />
           <Route path="/flashcards" element={<LegacyFlashcardsRedirect />} />
           <Route path="*" element={<div className="empty-state"><h2>Page not found</h2><Link to="/" className="btn btn-primary">Back to dashboard</Link></div>} />
         </Route>

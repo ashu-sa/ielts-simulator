@@ -156,8 +156,8 @@ node scripts/build-ota.mjs
     - **Cambridge 19:** select any words in the passage → a floating **Copy** button appears; the copied text is put on the in-app clipboard (and the system clipboard when allowed). Tap an answer blank and press **Paste → Qn** (one tap, works on tablet touch) or use normal long-press/Ctrl+V paste. On desktop, a selected word can also be dragged straight onto a gap-fill blank.
     - **Cambridge 20 & 21:** Reading now uses the same structured passage-left / question-forms-right layout as Cambridge 19 (passages and question groups converted from the supplied PDFs; original paper images remain available in Study resources). The old paper-mode text toggle (`src/data/paperReadingText.js`) remains as a fallback data source; occasional source typos from the PDFs may remain.
     - Copied text is trimmed and cleaned of wrapping quotes and trailing sentence punctuation before insertion (e.g. selecting `tournaments.` inserts `tournaments`). The in-app clipboard survives leaving/resuming the exam in the same session; the Paste pill appears whenever a gap-answer input is focused, including the note/table inputs on the C19 side.
-- **Writing** — 60-minute countdown, Task 1 and Task 2, live word counts, chart enlargement, auto-save, and an estimated practice band with criterion-by-criterion feedback.
-- **Speaking** — Parts 1–3 with realistic timers, a 1-minute Part 2 preparation phase that automatically starts the 2-minute long turn, optional microphone recording (kept in the tab only), and a four-criterion self-assessment rubric.
+- **Writing** — 60-minute countdown, Task 1 and Task 2, live word counts, chart enlargement, auto-save, an estimated practice band with criterion-by-criterion feedback, and optional **AI examiner grading** (OpenRouter) with your own API key.
+- **Speaking** — Parts 1–3 with realistic timers, a 1-minute Part 2 preparation phase that automatically starts the 2-minute long turn, optional microphone recording (kept in the tab unless AI grading is used), a four-criterion self-assessment rubric, and optional **AI examiner grading from your recorded audio**.
 
 ### Part mocks, custom mocks and individual parts — **Part mocks** hub (`/#/part-mocks`)
 
@@ -201,9 +201,20 @@ Between sections of a **full mock** or a multi-section **part/custom mock**, con
 
 ### Exactly how Writing and Speaking are graded
 
-Neither Writing nor Speaking uses an AI model or a paid API. They are transparent practice estimates, and the app labels them as such.
+Writing and Speaking have two grading paths. Without an API key they remain transparent, fully offline practice estimates. With your own **OpenRouter** API key saved in **AI grading** (`/#/settings`), an AI model acts as an IELTS examiner; the offline estimate / self-rating is kept as a fallback and comparison. Every result labels which path produced the band, and both are practice estimates — not official IELTS scores.
 
-**Writing — offline heuristic estimate**
+**AI grading with OpenRouter (optional — bring your own key)**
+
+1. Open the sidebar **AI grading** page (`/#/settings`), paste an OpenRouter API key (create one at `openrouter.ai/keys`) and choose a model. The default is `google/gemini-2.5-flash`; the model must support **audio input** for Speaking and **image input** for Writing Task 1. Save and use **Test connection** to verify the key.
+2. The key is stored only in this browser (`localStorage` key `ielts19.ai.v1`) and calls go directly from the browser to `https://openrouter.ai/api/v1/chat/completions`. Nothing is sent to this project's GitHub Pages host, and API usage is billed to your own OpenRouter account.
+3. **Writing:** each task is sent to the model with the official task prompt, computed word count and (for Task 1) the chart/task image. The model returns the four criterion scores in 0.5 steps, 3–4 strengths, actionable improvements and examiner feedback. The task band is the average of the four criteria rounded to the nearest 0.5; a full test is combined as **Task 1 × ⅓ + Task 2 × ⅔**. Empty/near-empty tasks (<20 words) score Band 0 locally without an API call.
+4. **Speaking:** recordings (Part 2 records automatically; the Record button works in Parts 1 and 3 too) are decoded in the browser and re-encoded as **16 kHz mono WAV** (capped at 8 MB per grading request; extra recordings are shortened/omitted with a note). They are sent with the questions and your Part 2 notes as `input_audio` content. The model transcribes the speech and returns Fluency & Coherence, Lexical Resource, Grammar and Pronunciation scores, strengths, improvements, feedback and a transcript. The band is the mean of the four criteria rounded to the nearest 0.5.
+5. **Automatic or manual:** when **Grade automatically after submit** is on (default), a Writing/Speaking attempt saved while AI is configured is sent for grading as soon as its result page opens. Turn it off to see the offline estimate / self-rating first and click **Grade with AI** only when you want to use tokens. Writing results can be **Regraded** at any time; Speaking retries use the saved audio until a grade succeeds.
+6. **One AI band becomes the result:** on success the attempt is patched with its `ai` evaluation and `attempt.band` is replaced by the AI band, so best bands, Dashboard, Tests page, Results, part aggregation and mock reports update automatically. The offline Writing estimate / Speaking self-rating remains visible for comparison and is used whenever AI grading is off or fails.
+7. **Audio handling:** recordings are stashed in memory and IndexedDB (`ielts-simulator-audio`) only while waiting to be graded, then deleted after a successful AI grade or when the result is deleted. If no recording exists, the result explains that AI Speaking grading needs audio and links to retake and record.
+8. **Errors:** invalid key (401), insufficient credits (402), rate limits (429), model not found / no audio support, invalid JSON and network timeouts show a clear message with **Retry AI grading** and a Settings link. The existing fallback band stays visible.
+
+**Writing — offline heuristic estimate (fallback / when AI is off)**
 
 1. Each task is scored out of 9 on the four official criteria:
    - **Task Achievement / Task Response** — word count versus the minimum (150 for Task 1, 250 for Task 2), presence of an overview for Task 1 or a clear position for Task 2, coverage of both views where the prompt asks for discussion, data references/comparisons for Task 1, examples and conclusion for Task 2.
@@ -214,12 +225,12 @@ Neither Writing nor Speaking uses an AI model or a paid API. They are transparen
 3. The full Writing band combines the tasks the official way: **Task 1 × ⅓ + Task 2 × ⅔**, rounded to the nearest 0.5. For single-task practice, the task band is shown directly.
 4. Every Writing result shows the four criterion scores, what worked, how to raise the band, your answer, and the official candidate sample answer with the book's examiner comment.
 
-**Speaking — self-assessment against the four criteria**
+**Speaking — self-assessment against the four criteria (fallback / when AI is off)**
 
-1. No audio leaves the browser tab and no speech-to-text or AI pronunciation analysis is performed.
+1. Without AI grading, no audio leaves the browser tab and no speech-to-text or AI pronunciation analysis is performed. With AI grading enabled, recordings are sent to OpenRouter only when you save a result or click Grade with AI, as described above.
 2. After completing the full Speaking test or a single part, you rate yourself from 0 to 9 (in 0.5 steps) on **Fluency & Coherence, Lexical Resource, Grammatical Range & Accuracy, and Pronunciation**.
 3. The Speaking band is the mean of those four ratings, rounded to the nearest half band. In a full mock, that band feeds into the overall band alongside the other three sections.
-4. Recording is optional; it exists so you can listen back before rating yourself.
+4. Recording is optional; without AI grading it exists so you can listen back before rating yourself. With AI grading on, record at least one answer to receive an AI Speaking band.
 
 All 8 official sample Writing answers with examiner comments from the book are available on each Writing result and in **Study resources**.
 
@@ -305,8 +316,9 @@ Everything is stored in the browser's `localStorage`:
 - `ielts19.attempts.v1` — completed attempt history (up to 200 attempts), including full-section, mock and part-practice results; every attempt carries its `book`, with older attempts defaulting to 19.
 - `ielts19.mocks.v1` — every full/custom/part mock started on this browser (up to 60), each with its `book`, selected sections, next section and attempt links.
 - `ielts19.session.v2.<book>.<test>.<section>[.<pN|tN>][@<mockId>]` — in-progress state for full sections, individual parts and mock-scoped sections. Legacy `v1` sessions are migrated to the Cambridge 19 namespace automatically.
+- `ielts19.ai.v1` — optional AI grading settings: OpenRouter API key, model ID, auto-grade toggle and enabled flag. Stored only in this browser.
 
-No account, server or network request is needed at runtime. Speaking recordings are object URLs held in memory for the current tab only; the spoken-stage progress, notes and ratings are persisted, but recordings from before a page refresh are not retained.
+No account or server is needed at runtime. The only network request the app makes for learning content is to `openrouter.ai` when you use AI grading with your own key. Without AI grading, Speaking recordings are object URLs held in memory for the current tab only; spoken-stage progress, notes and ratings are persisted, but recordings from before a page refresh are not retained. With AI grading enabled, recordings waiting for a grade are also temporarily stored in IndexedDB and deleted after a successful grade (or when the result is deleted).
 
 ## Project layout
 
@@ -336,13 +348,17 @@ src/
     backHandlers.js  overlay close-handler stack used by Modal and nativeBack
     readingCopy.js in-app clipboard, answer cleaning, paste insertion, drag/drop helpers
     mockFlow.js    mock-only break timing + next-section path logic (break vs direct resume)
+    ai.js          OpenRouter client, prompts, JSON validation, Writing/Speaking AI graders, WAV encoder, settings
+    speakingAudio.js  temporary in-memory + IndexedDB storage for Speaking recordings awaiting AI grading
+    useAiGrading.js   result-page hook: auto-grade, retry, patch attempt band + ai result
     hooks.js       deadline countdown + tick hook
   context/         BookContext (selected Cambridge number)
   components/      exam intro (+ pre-exam sticky notes), top bar, book switcher, progress tracker, sticky notes,
                    question renderer, band ring, modal, update notice
   pages/           Dashboard, Tests, Test, Listening/Reading/Writing/Speaking exams (full + single-part modes),
                    PartMocksPage (single-section & custom mocks + part hub), PartExamPage, PartResult,
-                   PaperExam (Cambridge 20/21 Listening/Writing paper mode), MockBreakPage, results, mock report, resources, StickyNotesPage
+                   PaperExam (Cambridge 20/21 Listening/Writing paper mode), MockBreakPage, results, mock report, resources, StickyNotesPage,
+                   SettingsPage (AI grading / OpenRouter key)
 public/
   audio/           Cambridge 19/20/21 recordings (test1-part1…, c20/, c21/)
   papers/          original Cambridge 20 & 21 exam pages, answer keys and sample Writing pages
@@ -362,7 +378,7 @@ tests/
 npm test
 ```
 
-Checks include: every objective section covers questions 1–40 exactly once with a key; all-correct official keys yield 40/40 for every test (Cambridge 19, 20 and 21); structured Cambridge 20/21 Reading data validation (40 questions per test, passage mapping 13/13/14, placeholders/items match ranges, answer letters belong to options, passages present); Cambridge 20/21 official keys, part ranges, TRUE/FALSE/NOT GIVEN and two-letter either-order scoring; gap alternatives and partial credit; band conversion/rounding; part aggregation (Listening/Reading raw sums, Writing 1/3–2/3 weighting, Speaking average, partial progress, full-section best precedence); full-mock skip prefill and next-section/break routing; Writing evaluation edge cases.
+Checks include: every objective section covers questions 1–40 exactly once with a key; all-correct official keys yield 40/40 for every test (Cambridge 19, 20 and 21); structured Cambridge 20/21 Reading data validation (40 questions per test, passage mapping 13/13/14, placeholders/items match ranges, answer letters belong to options, passages present); Cambridge 20/21 official keys, part ranges, TRUE/FALSE/NOT GIVEN and two-letter either-order scoring; gap alternatives and partial credit; band conversion/rounding; part aggregation (Listening/Reading raw sums, Writing 1/3–2/3 weighting, Speaking average, partial progress, full-section best precedence); full-mock skip prefill and next-section/break routing; Writing evaluation edge cases; AI grading settings, JSON parsing/validation, OpenRouter request/error mapping, Writing weighting/empty-task handling, Speaking multimodal audio messages and AI band normalisation (all with mocked OpenRouter responses — no real API key is used in tests).
 
 ## Source material
 

@@ -7,6 +7,8 @@ import { formatClock } from '../lib/format.js';
 import { roundHalf } from '../lib/band.js';
 import { clearSession, loadSession, makeId, recordMockAttempt, saveAttempt, saveSession } from '../lib/storage.js';
 import { useCountdown, useNow } from '../lib/hooks.js';
+import { isAiConfigured } from '../lib/ai.js';
+import { saveSpeakingAudio } from '../lib/speakingAudio.js';
 
 const CRITERIA = [
   { key: 'fluency', label: 'Fluency & Coherence', hint: 'Could you speak at length, organise ideas logically and link them without unnatural pauses or repetition?' },
@@ -79,6 +81,7 @@ export default function SpeakingExam({ testId, test, mockId, practicePart = null
   const [ratings, setRatings] = useState(saved?.ratings ?? { fluency: 0, lexis: 0, grammar: 0, pronunciation: 0 });
   const [showNotes, setShowNotes] = useState(saved?.showNotes ?? true);
   const [saving, setSaving] = useState(false);
+  const aiOn = isAiConfigured();
 
   const streamRef = useRef(null);
   const recorderRef = useRef(null);
@@ -159,10 +162,11 @@ export default function SpeakingExam({ testId, test, mockId, practicePart = null
       chunksRef.current = [];
       rec.ondataavailable = (e) => { if (e.data.size > 0) chunksRef.current.push(e.data); };
       rec.onstop = () => {
-        const blob = new Blob(chunksRef.current, { type: rec.mimeType || 'audio/webm' });
+        const mimeType = rec.mimeType || 'audio/webm';
+        const blob = new Blob(chunksRef.current, { type: mimeType });
         if (blob.size > 0) {
           const url = URL.createObjectURL(blob);
-          setRecordings((prev) => [...prev, { id: makeId('rec'), label, url }]);
+          setRecordings((prev) => [...prev, { id: makeId('rec'), label, url, blob, mimeType }]);
         }
         recorderRef.current = null;
         setRecording(null);
@@ -249,11 +253,12 @@ export default function SpeakingExam({ testId, test, mockId, practicePart = null
   const allRated = CRITERIA.every((c) => ratings[c.key] > 0);
   const selfBand = allRated ? roundHalf(CRITERIA.reduce((sum, c) => sum + ratings[c.key], 0) / CRITERIA.length) : null;
 
-  const saveSpeaking = () => {
+  const saveSpeaking = async () => {
     if (!allRated || saving) return;
     setSaving(true);
     stopMic();
     const band = selfBand;
+    const hasAudio = recordings.some((r) => r.blob && r.blob.size > 0);
     const attempt = {
       id: makeId('att'),
       testId,
@@ -268,13 +273,18 @@ export default function SpeakingExam({ testId, test, mockId, practicePart = null
         band,
         notes,
         recordingsCount: recordings.length,
+        recordings: recordings.map((r) => ({ id: r.id, label: r.label, mimeType: r.mimeType, size: r.blob?.size || 0 })),
         selfAssessed: true,
       },
       mockId: isPart ? null : (mockId || null),
       readiness: null,
+      aiRequested: Boolean(aiOn && hasAudio),
       durationSec: startedAtRef.current ? Math.round((Date.now() - startedAtRef.current) / 1000) : null,
     };
     saveAttempt(attempt);
+    if (hasAudio) {
+      try { await saveSpeakingAudio(attempt.id, recordings); } catch { /* memory stash is used as fallback */ }
+    }
     clearSession(book, testId, sessionName);
     if (mockId && !isPart) recordMockAttempt(mockId, 'speaking', attempt.id);
     navigate(`/result/${attempt.id}`, { replace: true });
@@ -288,8 +298,10 @@ export default function SpeakingExam({ testId, test, mockId, practicePart = null
         rules: [
           'This is Speaking Part 1 only: the examiner’s introductory questions.',
           'Speak aloud after each question. Aim to keep going for around 4–5 minutes in total.',
-          'Recording is optional and stays in this browser tab — nothing is uploaded.',
-          'At the end, rate yourself on the four criteria to get a practice band.',
+          aiOn
+            ? 'Recording is optional. With AI grading enabled, your recordings are sent to OpenRouter when you save the result; otherwise they stay in this browser tab.'
+            : 'Recording is optional and stays in this browser tab — nothing is uploaded.',
+          aiOn ? 'At the end, rate yourself and save: your recordings are graded by an AI examiner, with your self-rating kept as a comparison.' : 'At the end, rate yourself on the four criteria to get a practice band.',
         ],
       } : partNo === 2 ? {
         title: 'Part 2 practice: cue card & long turn.',
@@ -298,8 +310,10 @@ export default function SpeakingExam({ testId, test, mockId, practicePart = null
         rules: [
           'Part 2 only: one minute to prepare, then one to two minutes to speak.',
           'The preparation timer cannot be paused; the long turn starts automatically at 00:00.',
-          'Recording starts automatically if you grant microphone access, and stays on this device.',
-          'At the end, rate yourself on the four criteria to get a practice band.',
+          aiOn
+            ? 'Recording starts automatically if you grant microphone access. With AI grading enabled, it is sent to OpenRouter when you save the result and deleted locally afterwards.'
+            : 'Recording starts automatically if you grant microphone access, and stays on this device.',
+          aiOn ? 'At the end, rate yourself and save: your recording is graded by an AI examiner, with your self-rating kept as a comparison.' : 'At the end, rate yourself on the four criteria to get a practice band.',
         ],
       } : {
         title: 'Part 3 practice: the discussion.',
@@ -308,8 +322,10 @@ export default function SpeakingExam({ testId, test, mockId, practicePart = null
         rules: [
           'This is Speaking Part 3 only: the two-way discussion.',
           'Give developed answers and keep talking for around 4–5 minutes in total.',
-          'Recording is optional and stays in this browser tab — nothing is uploaded.',
-          'At the end, rate yourself on the four criteria to get a practice band.',
+          aiOn
+            ? 'Recording is optional. With AI grading enabled, your recordings are sent to OpenRouter when you save the result; otherwise they stay in this browser tab.'
+            : 'Recording is optional and stays in this browser tab — nothing is uploaded.',
+          aiOn ? 'At the end, rate yourself and save: your recordings are graded by an AI examiner, with your self-rating kept as a comparison.' : 'At the end, rate yourself on the four criteria to get a practice band.',
         ],
       })
     : {
@@ -318,9 +334,13 @@ export default function SpeakingExam({ testId, test, mockId, practicePart = null
         duration: '11–14 minutes',
         rules: [
           'Part 1: familiar questions (4–5 minutes). Part 2: one minute to prepare, then speak for one to two minutes. Part 3: a discussion (4–5 minutes).',
-          'Recording is optional and stays in this browser tab — nothing is uploaded to a server.',
+          aiOn
+            ? 'Recording is optional. With AI grading enabled, your recordings are sent to OpenRouter when you save the result and deleted locally afterwards.'
+            : 'Recording is optional and stays in this browser tab — nothing is uploaded to a server.',
           'Part 2 switches automatically from preparation to the long turn. The preparation timer cannot be paused.',
-          'Use the self-assessment rubric at the end to turn your performance into an estimated Speaking band.',
+          aiOn
+            ? 'At the end, rate yourself and save: an AI examiner grades your recordings and your self-rating stays as a comparison.'
+            : 'Use the self-assessment rubric at the end to turn your performance into an estimated Speaking band.',
         ],
       };
 
@@ -362,7 +382,7 @@ export default function SpeakingExam({ testId, test, mockId, practicePart = null
           <div className="assessment-head">
             <div className="eyebrow">{isPart ? `Speaking Part ${partNo} practice · Test ${testId}` : `Speaking · Test ${testId}`}</div>
             <h1>How did that feel?</h1>
-            <p>Listen back to your recordings if you made any, then give yourself an honest band from 1 to 9 for each criterion. In the real test, a trained examiner scores these four criteria equally.</p>
+            <p>Listen back to your recordings if you made any, then give yourself an honest band from 1 to 9 for each criterion. In the real test, a trained examiner scores these four criteria equally.{aiOn ? ' Because AI grading is on, your recordings will also be sent to OpenRouter when you save, and the AI band will replace your self-rating as the result (the self-rating is kept for comparison).' : ''}</p>
           </div>
           <div className="assessment-grid">
             <section className="rubric-card">
@@ -392,7 +412,7 @@ export default function SpeakingExam({ testId, test, mockId, practicePart = null
                   <small>{allRated ? 'Average of your four criterion ratings, rounded to the nearest 0.5' : 'Rate all four criteria to continue'}</small>
                 </div>
                 <button type="button" className="btn btn-accent btn-lg" disabled={!allRated || saving} onClick={saveSpeaking}>
-                  Save Speaking result <ArrowRight size={18} />
+                  {aiOn && recordings.length > 0 ? 'Save & grade with AI' : 'Save Speaking result'} <ArrowRight size={18} />
                 </button>
               </div>
             </section>
@@ -413,8 +433,12 @@ export default function SpeakingExam({ testId, test, mockId, practicePart = null
                 ))}
               </div>
               <div className="aside-note">
-                <strong>Remember</strong>
-                <p>This band is your own self-assessment — it is not generated by AI and no one else hears your recordings. It is most useful when you rate each criterion separately and honestly.</p>
+                <strong>{aiOn && recordings.length > 0 ? 'AI grading enabled' : 'Remember'}</strong>
+                <p>{aiOn && recordings.length > 0
+                  ? 'When you save, your recordings are sent from this browser to OpenRouter for AI grading. Your self-rating is kept as a comparison; it is not used as the final band once AI grading succeeds.'
+                  : aiOn
+                    ? 'AI grading is on, but no recording was made — record at least one answer to get an AI Speaking band. Your self-rating will be saved as the result.'
+                    : 'This band is your own self-assessment — it is not generated by AI and no one else hears your recordings. It is most useful when you rate each criterion separately and honestly.'}</p>
               </div>
             </aside>
           </div>

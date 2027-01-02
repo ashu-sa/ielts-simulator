@@ -198,7 +198,7 @@ export default function Dashboard() {
                     <span className={`recent-icon sec-${a.section}`}><Icon size={18} /></span>
                     <div className="recent-main">
                       <strong>{attemptLabel(a)}</strong>
-                      <small>{relativeDate(a.date)} · {a.section === 'listening' || a.section === 'reading' ? `${a.raw}/${a.total} correct${a.scope === 'part' ? ' · part practice' : ''}` : a.section === 'writing' ? `${a.writing.evaluation?.wordCount ?? a.writing.wordCount ?? 0} words${a.scope === 'part' ? ' · task practice' : ''}` : `Self-assessed${a.scope === 'part' ? ' · part practice' : ''}`}</small>
+                      <small>{relativeDate(a.date)} · {a.section === 'listening' || a.section === 'reading' ? `${a.raw}/${a.total} correct${a.scope === 'part' ? ' · part practice' : ''}` : a.section === 'writing' ? `${a.writing.evaluation?.wordCount ?? a.writing.wordCount ?? 0} words${a.ai?.status === 'done' ? ' · AI graded' : ''}${a.scope === 'part' ? ' · task practice' : ''}` : `${a.ai?.status === 'done' ? 'AI graded' : 'Self-assessed'}${a.scope === 'part' ? ' · part practice' : ''}`}</small>
                     </div>
                     <div className="recent-band" style={{ color: bandColor(a.band) }}>{a.band.toFixed(1)}</div>
                     <ArrowUpRight size={16} className="recent-arrow" />

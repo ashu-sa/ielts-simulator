@@ -18,6 +18,7 @@ import {
   buildPaperItems, countPaperAnswered, getMultiPicked, paperRange, scorePaper,
 } from '../lib/paperScoring.js';
 import { countWords, evaluateTask, evaluateWritingTest } from '../lib/writingEval.js';
+import { isAiConfigured } from '../lib/ai.js';
 
 const MULTI_OPTIONS = ['A', 'B', 'C', 'D', 'E'];
 const TFNG_OPTIONS = ['TRUE', 'FALSE', 'NOT GIVEN'];
@@ -700,6 +701,7 @@ function PaperWritingExam({ book, testId, test, mockId, practiceTask }) {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [zoomImage, setZoomImage] = useState(null);
   const submittedRef = useRef(false);
+  const aiOn = isAiConfigured();
 
   const finalize = (auto = false) => {
     if (submittedRef.current) return;
@@ -712,14 +714,14 @@ function PaperWritingExam({ book, testId, test, mockId, practiceTask }) {
       attempt = {
         id: makeId('att'), book, testId, section: 'writing', paper: true, scope: 'part', partNo,
         date: new Date().toISOString(), raw: null, total: 1, band: evaluation.band,
-        writing: { responses, evaluation }, autoSubmitted: auto, mockId: null, readiness: null,
+        writing: { responses, evaluation }, autoSubmitted: auto, mockId: null, readiness: null, aiRequested: aiOn,
       };
     } else {
       evaluation = evaluateWritingTest(test, responses);
       attempt = {
         id: makeId('att'), book, testId, section: 'writing', paper: true,
         date: new Date().toISOString(), raw: null, total: 2, band: evaluation.band,
-        writing: { responses, evaluation }, autoSubmitted: auto, mockId: mockId || null, readiness: null,
+        writing: { responses, evaluation }, autoSubmitted: auto, mockId: mockId || null, readiness: null, aiRequested: aiOn,
       };
     }
     saveAttempt(attempt);
@@ -767,7 +769,7 @@ function PaperWritingExam({ book, testId, test, mockId, practiceTask }) {
           `This is Writing Task ${partNo} only: ${tasks[0].prompt.slice(0, 70)}…`,
           `You have ${tasks[0].recommendedMinutes} minutes. The clock cannot be paused and auto-submits at zero.`,
           'Your answer is saved automatically as you type.',
-          'The band is an offline practice estimate; the official sample answer pages are available on the result and in Study resources.',
+          aiOn ? 'After you submit, your AI examiner grades the answer against the four official criteria; the offline estimate stays as a fallback and the official sample pages are on the result.' : 'The band is an offline practice estimate; the official sample answer pages are available on the result and in Study resources.',
         ] : [
           `Task 1: about ${first.recommendedMinutes} minutes, at least ${first.minWords} words. Task 2: about ${second.recommendedMinutes} minutes, at least ${second.minWords} words.`,
           'Task 2 carries twice the weight of Task 1 in your Writing band.',

@@ -5,6 +5,7 @@ import ExamIntro from '../components/ExamIntro.jsx';
 import ExamTopBar from '../components/ExamTopBar.jsx';
 import Modal from '../components/Modal.jsx';
 import { countWords, evaluateTask, evaluateWritingTest } from '../lib/writingEval.js';
+import { isAiConfigured } from '../lib/ai.js';
 import { clearSession, loadSession, makeId, recordMockAttempt, saveAttempt, saveSession } from '../lib/storage.js';
 import { useCountdown } from '../lib/hooks.js';
 
@@ -26,6 +27,7 @@ export default function WritingExam({ testId, test, mockId, practiceTask = null,
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [zoomOpen, setZoomOpen] = useState(false);
   const submittedRef = useRef(false);
+  const aiOn = isAiConfigured();
 
   const finalize = (auto = false) => {
     if (submittedRef.current) return;
@@ -48,6 +50,7 @@ export default function WritingExam({ testId, test, mockId, practiceTask = null,
         writing: { responses, evaluation },
         autoSubmitted: auto,
         mockId: null,
+        aiRequested: aiOn,
         readiness: null,
       };
     } else {
@@ -63,6 +66,7 @@ export default function WritingExam({ testId, test, mockId, practiceTask = null,
         writing: { responses, evaluation },
         autoSubmitted: auto,
         mockId: mockId || null,
+        aiRequested: aiOn,
         readiness: null,
       };
     }
@@ -119,7 +123,9 @@ export default function WritingExam({ testId, test, mockId, practiceTask = null,
           `This is Writing Task ${partNo} only: at least ${tasks[0].minWords} words.`,
           `You have ${tasks[0].recommendedMinutes} minutes. The clock cannot be paused and auto-submits at zero.`,
           'Your work is saved automatically as you type.',
-          'The band is an offline practice estimate based on the four official criteria.',
+          aiOn
+            ? 'After you submit, your AI examiner grades the answer against the four official criteria; the offline estimate stays as a fallback.'
+            : 'The band is an offline practice estimate based on the four official criteria.',
           'Plan, write and proofread — spelling and grammar count.',
         ] : [
           'Task 1: about 20 minutes, at least 150 words. Task 2: about 40 minutes, at least 250 words.',

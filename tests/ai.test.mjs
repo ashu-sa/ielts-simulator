@@ -1,0 +1,204 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+function makeStorage() {
+  const store = new Map();
+  return {
+    get length() { return store.size; },
+    key(i) { return [...store.keys()][i] ?? null; },
+    getItem(k) { return store.has(k) ? store.get(k) : null; },
+    setItem(k, v) { store.set(k, String(v)); },
+    removeItem(k) { store.delete(k); },
+    clear() { store.clear(); },
+  };
+}
+globalThis.localStorage = makeStorage();
+const ai = await import('../src/lib/ai.js');
+
+test('AI settings are stored locally and can be enabled/disabled', () => {
+  localStorage.clear();
+  let s = ai.getAiSettings();
+  assert.equal(s.provider, 'openrouter');
+  assert.equal(s.model, ai.DEFAULT_AI_MODEL);
+  assert.equal(ai.isAiConfigured(s), false);
+  s = ai.saveAiSettings({ apiKey: '  sk-or-test  ', model: 'google/gemini-2.5-flash', auto: false });
+  assert.equal(s.apiKey, 'sk-or-test');
+  assert.equal(s.auto, false);
+  assert.equal(ai.isAiConfigured(ai.getAiSettings()), true);
+  ai.saveAiSettings({ enabled: false });
+  assert.equal(ai.isAiConfigured(ai.getAiSettings()), false);
+  ai.saveAiSettings({ enabled: true, apiKey: '' });
+  assert.equal(ai.isAiConfigured(ai.getAiSettings()), false);
+});
+
+test('parseAiJson handles plain JSON, fenced JSON and rejects invalid output', () => {
+  assert.deepEqual(ai.parseAiJson('{"band": 6.5}'), { band: 6.5 });
+  assert.deepEqual(ai.parseAiJson('```json\n{"band": 7}\n```'), { band: 7 });
+  assert.deepEqual(ai.parseAiJson('Here is the result: {"band": 6} thanks'), { band: 6 });
+  assert.throws(() => ai.parseAiJson('no json here'), /not valid JSON/);
+  assert.throws(() => ai.parseAiJson('[1,2,3]'), /not valid JSON/);
+});
+
+test('Writing AI normalisation computes the task band from the four criteria (half-band rounding)', () => {
+  const r = ai.normalizeWritingTaskAi({
+    band: 9,
+    criteria: { task: 6.5, coherence: 6.0, lexis: 6.5, grammar: 6.5 },
+    strengths: ['Clear overview', 'Good data references'],
+    improvements: ['Proofread articles', 'Vary linking'],
+    feedback: 'A solid response.',
+  }, { taskNo: 1, wordCount: 160, minWords: 150 });
+  assert.equal(r.band, 6.5);
+  assert.equal(r.criteriaLabels.task, 'Task Achievement');
+  assert.equal(r.underLength, false);
+  assert.equal(r.source, 'ai');
+  assert.deepEqual(r.improvements, ['Proofread articles', 'Vary linking']);
+
+  const bandOnly = ai.normalizeWritingTaskAi({ band: 6, feedback: 'ok' }, { taskNo: 2, wordCount: 270 });
+  assert.deepEqual(bandOnly.criteria, { task: 6, coherence: 6, lexis: 6, grammar: 6 });
+  assert.equal(bandOnly.criteriaLabels.task, 'Task Response');
+
+  const clamped = ai.normalizeWritingTaskAi({ criteria: { task: 12, coherence: -1, lexis: '7.3', grammar: 6.2 } }, { taskNo: 2, wordCount: 100 });
+  assert.equal(clamped.criteria.task, 9);
+  assert.equal(clamped.criteria.coherence, 0);
+  assert.equal(clamped.criteria.lexis, 7.5);
+  assert.equal(clamped.criteria.grammar, 6);
+  assert.throws(() => ai.normalizeWritingTaskAi({ feedback: 'no scores' }), /did not include Writing band scores/);
+});
+
+test('Writing band weighting: Task 1 × 1/3 + Task 2 × 2/3 rounded to nearest 0.5', () => {
+  assert.equal(ai.combineWritingBands(6, 7), 6.5); // 6.666… → 6.5
+  assert.equal(ai.combineWritingBands(5.5, 6.5), 6); // 6.166… → 6.0
+  assert.equal(ai.combineWritingBands(7, 7), 7);
+});
+
+test('Speaking AI normalisation averages the four criteria and keeps transcript', () => {
+  const r = ai.normalizeSpeakingAi({
+    band: 9,
+    criteria: { fluency: 6.5, lexis: 7.0, grammar: 6.5, pronunciation: 7.5 },
+    strengths: ['Good topic vocabulary'],
+    improvements: ['Reduce hesitation'],
+    feedback: 'Fluent and clear.',
+    transcript: 'Part 1: I live in a city…',
+  });
+  assert.equal(r.band, 7); // 27.5 / 4 = 6.875 → 7.0
+  assert.equal(r.kind, 'speaking');
+  assert.equal(r.transcript, 'Part 1: I live in a city…');
+  assert.equal(r.criteria.pronunciation, 7.5);
+  assert.throws(() => ai.normalizeSpeakingAi({ criteria: null, band: null }), /did not include Speaking band scores/);
+});
+
+test('callOpenRouter sends the expected request and maps common HTTP errors', async () => {
+  let captured = null;
+  const okFetch = async (url, init) => {
+    captured = { url, init };
+    return new Response(JSON.stringify({
+      model: 'google/gemini-2.5-flash',
+      choices: [{ message: { content: '{"band": 6.5}' } }],
+      usage: { total_tokens: 42 },
+    }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  };
+  const res = await ai.callOpenRouter({
+    apiKey: 'sk-or-test', model: 'google/gemini-2.5-flash', messages: [{ role: 'user', content: 'hi' }], fetchImpl: okFetch,
+  });
+  assert.equal(captured.url, ai.OPENROUTER_CHAT_URL);
+  assert.equal(captured.init.headers.Authorization, 'Bearer sk-or-test');
+  assert.equal(JSON.parse(captured.init.body).model, 'google/gemini-2.5-flash');
+  assert.equal(res.text, '{"band": 6.5}');
+  assert.equal(res.usage.total_tokens, 42);
+
+  const errFetch = (status, body) => async () => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+  await assert.rejects(() => ai.callOpenRouter({ apiKey: 'k', messages: [], fetchImpl: errFetch(401, { error: { message: 'bad key' } }) }), /rejected the API key \(401\)/);
+  await assert.rejects(() => ai.callOpenRouter({ apiKey: 'k', messages: [], fetchImpl: errFetch(402, { error: { message: 'credits' } }) }), /insufficient credits \(402\)/);
+  await assert.rejects(() => ai.callOpenRouter({ apiKey: 'k', model: 'bad/model', messages: [], fetchImpl: errFetch(404, { error: { message: 'not found' } }) }), /bad\/model.*not found/);
+  await assert.rejects(() => ai.callOpenRouter({ apiKey: '', messages: [] }), /API key is missing/);
+});
+
+test('gradeWritingAttempt grades both tasks, keeps the 1/3–2/3 weight and handles empty tasks without an API call', async () => {
+  const testData = {
+    writing: {
+      tasks: [
+        { id: 1, prompt: 'The chart shows…', instructions: ['Summarise…'], image: '/img/t1.png', minWords: 150 },
+        { id: 2, prompt: 'Some people think…', instructions: [], minWords: 250 },
+      ],
+    },
+  };
+  const longText = 'This is a full practice answer with enough words to be assessed by the model for the writing task. '.repeat(4);
+  const attempt = { scope: undefined, writing: { responses: { 1: longText, 2: longText } } };
+  const calls = [];
+  const mockChat = async ({ messages }) => {
+    const text = messages[1].content[0].text;
+    calls.push({ text, content: messages[1].content });
+    if (text.includes('Writing Task 1')) {
+      return { text: JSON.stringify({ criteria: { task: 6, coherence: 6, lexis: 6.5, grammar: 6 }, strengths: ['s1'], improvements: ['i1'], feedback: 't1 feedback' }), model: 'mock-model' };
+    }
+    return { text: JSON.stringify({ criteria: { task: 7, coherence: 7, lexis: 7, grammar: 7 }, strengths: ['s2'], improvements: ['i2'], feedback: 't2 feedback' }), usage: { total_tokens: 10 } };
+  };
+  const failedImageFetch = async () => ({ ok: false, status: 404 });
+  const res = await ai.gradeWritingAttempt(testData, attempt, { apiKey: 'k', model: 'mock-model' }, { callChat: mockChat, fetchImpl: failedImageFetch });
+  assert.equal(calls.length, 2);
+  assert.equal(res.kind, 'writing');
+  assert.equal(res.tasks[1].band, 6);
+  assert.equal(res.tasks[2].band, 7);
+  assert.equal(res.band, 6.5); // 6/3 + 7*2/3 = 6.667 → 6.5
+  assert.match(calls[0].text, /Task 1 image could not be loaded/i);
+  assert.equal(res.feedback, 't1 feedback t2 feedback');
+
+  // Single-task practice only grades that task.
+  calls.length = 0;
+  const partAttempt = { scope: 'part', partNo: 2, writing: { responses: { 2: longText } } };
+  const partRes = await ai.gradeWritingAttempt(testData, partAttempt, { apiKey: 'k', model: 'mock-model' }, { callChat: mockChat });
+  assert.equal(calls.length, 1);
+  assert.match(calls[0].text, /Writing Task 2/);
+  assert.equal(partRes.band, 7);
+  assert.deepEqual(Object.keys(partRes.tasks), ['2']);
+
+  // Empty Task 2 returns Band 0 and does not call the model.
+  calls.length = 0;
+  const emptyAttempt = { writing: { responses: { 1: longText, 2: '' } } };
+  const emptyRes = await ai.gradeWritingAttempt(testData, emptyAttempt, { apiKey: 'k', model: 'mock-model' }, { callChat: mockChat, fetchImpl: failedImageFetch });
+  assert.equal(calls.length, 1);
+  assert.equal(emptyRes.tasks[2].band, 0);
+  assert.equal(emptyRes.band, ai.combineWritingBands(6, 0));
+});
+
+test('gradeSpeakingAttempt builds multimodal audio messages and returns criteria + transcript', async () => {
+  const testData = {
+    speaking: {
+      parts: [
+        { id: 'part1', label: 'Part 1', subtitle: 'Interview', topics: [{ title: 'Food', questions: ['What food do you like?'] }] },
+        { id: 'part2', label: 'Part 2', subtitle: 'Long turn', cueTitle: 'Describe a law.', bullets: ['what it was', 'why it was good'], finalPrompt: 'and explain why.' },
+        { id: 'part3', label: 'Part 3', subtitle: 'Discussion', topics: [{ title: 'Rules', questions: ['Are rules important?'] }] },
+      ],
+    },
+  };
+  const attempt = { scope: 'part', partNo: 2, speaking: { notes: 'good law, safety' } };
+  const audio = [{ label: 'Part 2 · long turn', blob: new Blob(['fake-audio'], { type: 'audio/webm' }) }];
+  let captured = null;
+  const mockChat = async (payload) => {
+    captured = payload;
+    return {
+      text: JSON.stringify({
+        criteria: { fluency: 6.5, lexis: 7, grammar: 6.5, pronunciation: 7 },
+        strengths: ['Clear structure'],
+        improvements: ['More linking'],
+        feedback: 'Good long turn.',
+        transcript: 'I want to talk about a law…',
+      }),
+      model: 'mock-model',
+    };
+  };
+  const fakeEncode = async () => ({ base64: 'UklGRg==', bytes: new Uint8Array(128 * 1024), seconds: 42 });
+  const res = await ai.gradeSpeakingAttempt(testData, attempt, audio, { apiKey: 'k', model: 'mock-model' }, { callChat: mockChat, encodeAudio: fakeEncode });
+  assert.equal(res.kind, 'speaking');
+  assert.equal(res.band, 7); // (6.5 + 7 + 6.5 + 7) / 4 = 6.75 → 7.0
+  assert.equal(res.criteria.fluency, 6.5);
+  assert.equal(res.transcript, 'I want to talk about a law…');
+  assert.equal(res.audio.recordings, 1);
+  assert.match(captured.messages[1].content[0].text, /Describe a law/);
+  assert.match(captured.messages[1].content[0].text, /good law, safety/);
+  const audioPart = captured.messages[1].content.find((p) => p.type === 'input_audio');
+  assert.equal(audioPart.input_audio.format, 'wav');
+  assert.equal(audioPart.input_audio.data, 'UklGRg==');
+
+  await assert.rejects(() => ai.gradeSpeakingAttempt(testData, attempt, [], { apiKey: 'k', model: 'm' }, { callChat: mockChat }), /No audio recording/);
+});
