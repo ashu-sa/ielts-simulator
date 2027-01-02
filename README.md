@@ -173,6 +173,17 @@ node scripts/build-ota.mjs
 - Part practice is reachable from the Part mocks hub and from the four skill cards on each test page.
 - The same section also appears in **Results** with a label such as “Listening Part 1 · Test 1” or “Reading Passage 2 · Test 1”.
 
+### Speaking Simulator — separate section (`/#/speaking-simulator`)
+
+A dedicated **Speaking Simulator** section (own sidebar item, own routes, own results store) based on the YouTube playlist **“IELTS speaking simulator” by Anfisa Vasilyeva** (`PLwKcPOoWwawyayaq8w8TVZ1oprCRonnCO`, 59 unique videos). It is deliberately **not** part of any Cambridge test, part mock, book Results, Dashboard skill band or mock report.
+
+- **Video sessions:** choose a playlist video, press **Start simulator & record my voice**; the YouTube examiner video plays in the page (YouTube IFrame API) and live captions appear for the four videos that have official captions. For the other 55 videos, an examiner transcript was generated offline from the video audio with Whisper (base.en after silence removal) and is bundled in `src/data/speakingSimulator.js` — no runtime transcription cost.
+- **Automatic voice recording whenever you speak:** `src/lib/speechVad.js` listens to the microphone through Web Audio and uses energy-based voice activity detection. Silence (while the examiner talks or while you think) is not recorded; each spoken answer becomes its own 16 kHz mono WAV clip with a timestamp. A live level meter and pulsing **Recording your answer…** state show when speech is being captured, and each clip appears with playback while the session is running. Nothing is sent anywhere until you finish/grade.
+- **AI analyses both sides:** finishing stops the recording and saves a simulator attempt (separate `localStorage` key `ielts19.speakingSimulator.v1` and audio in IndexedDB under the attempt ID). When AI grading is configured and automatic grading is on, the result page sends **the examiner-side transcript/questions** plus **your recorded answers** as `input_audio` WAV segments to OpenRouter. The prompt asks the model to analyse both sides of the exchange (examiner prompts vs candidate answers) and return IELTS Speaking criteria scores, strengths, improvements, feedback, an **interaction analysis**, a **question-by-question breakdown** (Examiner / You / AI analysis), and a transcript of your speech.
+- **Result page:** shows the AI band ring and four criterion bars, the two-sided interaction analysis, question-by-question comparison, both transcripts (examiner video transcript and AI transcript of your answers), recorded answer players and Regrade/Retry. Without an API key the recordings and examiner transcript are saved and the page explains how to add a key; after adding it, click **Grade with AI**.
+- **Separate history & cleanup:** simulator sessions are listed and deleted only inside the Speaking Simulator section. Deleting a session (or clearing all app data) also clears its stored audio. Simulator attempts never appear under any part, part mock, book Results or mock report.
+- **Requirements:** internet access for the YouTube video; microphone permission; an OpenRouter key in **AI grading** with an audio-capable model for AI analysis. The AI prompt notes that captions/ASR may contain small errors and that no-speech/unclear segments cannot be graded.
+
 ### Full mock test
 
 Start a full mock from the Dashboard, Practice Tests page, a test page or the custom builder. A full mock runs Listening → Reading → Writing → Speaking; a custom mock runs only the selected sections in that order. Each completed section unlocks the next, and the final report shows the section bands, the overall mean (of four sections, or of the selected sections), and where to focus next.
@@ -317,6 +328,7 @@ Everything is stored in the browser's `localStorage`:
 - `ielts19.mocks.v1` — every full/custom/part mock started on this browser (up to 60), each with its `book`, selected sections, next section and attempt links.
 - `ielts19.session.v2.<book>.<test>.<section>[.<pN|tN>][@<mockId>]` — in-progress state for full sections, individual parts and mock-scoped sections. Legacy `v1` sessions are migrated to the Cambridge 19 namespace automatically.
 - `ielts19.ai.v1` — optional AI grading settings: OpenRouter API key, model ID, auto-grade toggle and enabled flag. Stored only in this browser.
+- `ielts19.speakingSimulator.v1` — Speaking Simulator sessions only (video id/title, examiner transcript, recorded-answer metadata, AI analysis/band). Never mixed into `ielts19.attempts.v1`, so book Results, part aggregation and mock reports stay untouched. Recorded clips are kept in IndexedDB (`ielts-simulator-audio`) for replay/regrade until the simulator result is deleted (or `clearAllData()` runs).
 
 No account or server is needed at runtime. The only network request the app makes for learning content is to `openrouter.ai` when you use AI grading with your own key. Without AI grading, Speaking recordings are object URLs held in memory for the current tab only; spoken-stage progress, notes and ratings are persisted, but recordings from before a page refresh are not retained. With AI grading enabled, recordings waiting for a grade are also temporarily stored in IndexedDB and deleted after a successful grade (or when the result is deleted).
 
@@ -334,6 +346,7 @@ src/
     paperReadingText.js  selectable reading-passage text extracted from the Cambridge 20 & 21 PDFs (legacy fallback)
     paperReadingPassages.js  structured Cambridge 20 & 21 reading passages (title, subtitle, labelled paragraphs, footnotes)
     paperReadingQuestions.js structured Cambridge 20 & 21 reading question groups (all 40 questions per test)
+    speakingSimulator.js  Anfisa Vasilyeva playlist metadata + 59 videos with examiner transcripts (4 YouTube captions, 55 offline Whisper transcripts)
     examTips.js    sticky-note tips for every section/part (video + preparation guide PDF)
     tests.js       book registry + Cambridge 19 structured tests
   lib/
@@ -351,6 +364,9 @@ src/
     ai.js          OpenRouter client, prompts, JSON validation, Writing/Speaking AI graders, WAV encoder, settings
     speakingAudio.js  temporary in-memory + IndexedDB storage for Speaking recordings awaiting AI grading
     useAiGrading.js   result-page hook: auto-grade, retry, patch attempt band + ai result
+    speechVad.js      Speaking Simulator voice-activity recorder (Web Audio PCM → 16 kHz WAV answer clips)
+    simulatorStorage.js separate localStorage store for Speaking Simulator sessions
+    useSimulatorGrading.js  result-page hook for two-sided simulator AI analysis/regrade
     hooks.js       deadline countdown + tick hook
   context/         BookContext (selected Cambridge number)
   components/      exam intro (+ pre-exam sticky notes), top bar, book switcher, progress tracker, sticky notes,
@@ -358,7 +374,8 @@ src/
   pages/           Dashboard, Tests, Test, Listening/Reading/Writing/Speaking exams (full + single-part modes),
                    PartMocksPage (single-section & custom mocks + part hub), PartExamPage, PartResult,
                    PaperExam (Cambridge 20/21 Listening/Writing paper mode), MockBreakPage, results, mock report, resources, StickyNotesPage,
-                   SettingsPage (AI grading / OpenRouter key)
+                   SettingsPage (AI grading / OpenRouter key), SpeakingSimulatorPage (playlist hub),
+                   SpeakingSimulatorSessionPage (video + auto voice recording), SimulatorResultPage (two-sided AI analysis)
 public/
   audio/           Cambridge 19/20/21 recordings (test1-part1…, c20/, c21/)
   papers/          original Cambridge 20 & 21 exam pages, answer keys and sample Writing pages
@@ -378,7 +395,7 @@ tests/
 npm test
 ```
 
-Checks include: every objective section covers questions 1–40 exactly once with a key; all-correct official keys yield 40/40 for every test (Cambridge 19, 20 and 21); structured Cambridge 20/21 Reading data validation (40 questions per test, passage mapping 13/13/14, placeholders/items match ranges, answer letters belong to options, passages present); Cambridge 20/21 official keys, part ranges, TRUE/FALSE/NOT GIVEN and two-letter either-order scoring; gap alternatives and partial credit; band conversion/rounding; part aggregation (Listening/Reading raw sums, Writing 1/3–2/3 weighting, Speaking average, partial progress, full-section best precedence); full-mock skip prefill and next-section/break routing; Writing evaluation edge cases; AI grading settings, JSON parsing/validation, OpenRouter request/error mapping, Writing weighting/empty-task handling, Speaking multimodal audio messages and AI band normalisation (all with mocked OpenRouter responses — no real API key is used in tests).
+Checks include: Speaking Simulator playlist data (59 unique videos, examiner transcripts present, caption segments sorted) and separate storage isolation from Cambridge book attempts; VAD helpers and simulator AI prompt/normalisation/audio message validation with mocked OpenRouter; every objective section covers questions 1–40 exactly once with a key; all-correct official keys yield 40/40 for every test (Cambridge 19, 20 and 21); structured Cambridge 20/21 Reading data validation (40 questions per test, passage mapping 13/13/14, placeholders/items match ranges, answer letters belong to options, passages present); Cambridge 20/21 official keys, part ranges, TRUE/FALSE/NOT GIVEN and two-letter either-order scoring; gap alternatives and partial credit; band conversion/rounding; part aggregation (Listening/Reading raw sums, Writing 1/3–2/3 weighting, Speaking average, partial progress, full-section best precedence); full-mock skip prefill and next-section/break routing; Writing evaluation edge cases; AI grading settings, JSON parsing/validation, OpenRouter request/error mapping, Writing weighting/empty-task handling, Speaking multimodal audio messages and AI band normalisation (all with mocked OpenRouter responses — no real API key is used in tests).
 
 ## Source material
 

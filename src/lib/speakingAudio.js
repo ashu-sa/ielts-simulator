@@ -11,6 +11,7 @@ const mem = new Map();
 function normalizeItems(items) {
   return (Array.isArray(items) ? items : [])
     .map((r, i) => ({
+      ...(r && typeof r === 'object' ? r : {}),
       id: r?.id || `rec_${i}`,
       label: r?.label || `Recording ${i + 1}`,
       mimeType: r?.mimeType || r?.blob?.type || 'audio/webm',

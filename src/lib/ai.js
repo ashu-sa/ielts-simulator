@@ -527,13 +527,178 @@ function buildSpeakingMessages(test, attempt, audioEntries, notesNote = '') {
   ];
 }
 
+/* ---------------- Speaking Simulator (video + candidate interaction) ---------------- */
+
+const SIMULATOR_SYSTEM_PROMPT = `You are a certified IELTS Speaking examiner and spoken-interaction analyst. You will receive (1) the examiner/video side transcript from a recorded IELTS Speaking Simulator video — the questions, prompts and short acknowledgements spoken in the video, which may come from auto-captions or speech recognition and may contain small transcription errors — and (2) the candidate's recorded spoken answers as audio segments captured when the candidate spoke. Analyse BOTH sides of the exchange: what the examiner asked and said, and how the candidate responded. The examiner is the interviewer, so do not grade the examiner; use the examiner's prompts to judge whether the candidate understood, answered relevantly, developed their answers and interacted appropriately. Transcribe the candidate's audio faithfully. Grade only the candidate's speaking against the four official IELTS Speaking criteria (Fluency and Coherence, Lexical Resource, Grammatical Range and Accuracy, Pronunciation), each equally weighted. Do not invent speech that is not audible. Return ONLY a single valid JSON object with no markdown fences and no text outside the JSON.`;
+
+export function normalizeSimulatorAi(raw) {
+  const parsed = raw && typeof raw === 'object' ? raw : {};
+  const base = normalizeSpeakingAi(parsed);
+  const breakdownRaw = Array.isArray(parsed.questionBreakdown) ? parsed.questionBreakdown : [];
+  const questionBreakdown = breakdownRaw
+    .map((item) => ({
+      examiner: typeof item?.examiner === 'string' ? item.examiner.trim() : String(item?.examiner ?? '').trim(),
+      candidate: typeof item?.candidate === 'string' ? item.candidate.trim() : String(item?.candidate ?? '').trim(),
+      comment: typeof item?.comment === 'string' ? item.comment.trim() : String(item?.comment ?? '').trim(),
+    }))
+    .filter((x) => x.examiner || x.candidate || x.comment)
+    .slice(0, 24);
+  const interactionAnalysis = typeof parsed.interactionAnalysis === 'string'
+    ? parsed.interactionAnalysis.trim()
+    : typeof parsed.comparison === 'string'
+      ? parsed.comparison.trim()
+      : '';
+  return {
+    ...base,
+    kind: 'simulator',
+    interactionAnalysis,
+    questionBreakdown,
+  };
+}
+
+function simTime(sec) {
+  const s = Math.max(0, Math.round(Number(sec) || 0));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+export function formatExaminerTranscript(video) {
+  const segments = Array.isArray(video?.segments) ? video.segments : [];
+  if (segments.length) {
+    return segments
+      .map((seg) => `[${simTime(seg.t)}] ${String(seg.text || '').trim()}`)
+      .filter((line) => line.length > 8)
+      .join('\n');
+  }
+  return String(video?.transcript || '').trim();
+}
+
+export function buildSimulatorUserPrompt(video, attempt, audioCount, recordingMeta = []) {
+  const examiner = formatExaminerTranscript(video);
+  const metaLines = recordingMeta.length
+    ? recordingMeta.map((r, i) => `- ${r.label || `Answer ${i + 1}`}${r.startSec != null ? ` (recorded around ${simTime(r.startSec)}${r.seconds ? `, ~${Math.round(r.seconds)}s` : ''})` : ''}`).join('\n')
+    : audioCount ? `${audioCount} audio segment(s) attached below.` : 'No candidate audio.';
+  return `Analyse this IELTS Speaking Simulator session and grade the candidate.
+
+VIDEO: "${video?.title || 'IELTS Speaking Simulator'}"${video?.source === 'youtube' ? ' (YouTube: Anfisa Vasilyeva — IELTS speaking simulator playlist)' : ''}
+
+EXAMINER SIDE — transcript of the examiner/video speaking (auto-captions or offline ASR; questions, prompts and acknowledgements):
+${examiner || '(Examiner transcript is unavailable for this video. Analyse the candidate audio alone and state this limitation in interactionAnalysis and feedback.)'}
+
+CANDIDATE AUDIO — ${audioCount} recorded answer segment${audioCount === 1 ? '' : 's'} captured automatically when the candidate spoke:
+${metaLines}
+
+Analyse both sides of the exchange. Compare the examiner's questions/prompts with what the candidate actually said (do not grade the examiner). Identify which examiner questions the candidate answered well, any missed or misunderstood prompts, relevance and completeness, turn-taking, and language quality. Then return JSON with exactly these keys:
+{
+  "band": number 0-9 in 0.5 steps (average of the four criteria, rounded to the nearest 0.5),
+  "criteria": { "fluency": number, "lexis": number, "grammar": number, "pronunciation": number },
+  "strengths": ["3 concise, specific strengths with examples from the candidate's speech"],
+  "improvements": ["3-4 concise, specific, actionable improvements"],
+  "feedback": "3-5 sentence summary of the candidate's Speaking performance and evidence limitations",
+  "interactionAnalysis": "2-4 sentences analysing both sides of the speaking exchange: how the examiner's questions and acknowledgements compared with the candidate's answers, whether each prompt was understood and answered, relevance, development, and interaction/turn-taking.",
+  "questionBreakdown": [
+    { "examiner": "the examiner's question or prompt from the video", "candidate": "what the candidate actually said in response (transcribed from their audio)", "comment": "brief analysis: relevance, completeness, fluency/vocabulary/grammar" }
+  ],
+  "transcript": "a faithful transcript of the candidate's spoken answers from the audio segments, labelled by answer/timestamp"
+}
+All criterion scores must be in 0.5 steps between 0 and 9. Return at most 15 questionBreakdown items.`;
+}
+
+function buildSimulatorMessages(video, attempt, audioEntries, uploadNote = '', recordingMeta = []) {
+  const prompt = `${buildSimulatorUserPrompt(video, attempt, audioEntries.length, recordingMeta)}${uploadNote ? `\n\nUPLOAD NOTE: ${uploadNote}` : ''}`;
+  const content = [{ type: 'text', text: prompt }];
+  for (const entry of audioEntries) {
+    content.push({ type: 'text', text: `Candidate audio — ${entry.label || 'answer'}:` });
+    content.push({ type: 'input_audio', input_audio: { data: entry.base64, format: 'wav' } });
+  }
+  return [
+    { role: 'system', content: SIMULATOR_SYSTEM_PROMPT },
+    { role: 'user', content },
+  ];
+}
+
+/**
+ * Grade a Speaking Simulator attempt using the video's examiner transcript
+ * plus the candidate's VAD-captured answer recordings.
+ */
+export async function gradeSimulatorAttempt(video, attempt, audioItems, settings, deps = {}) {
+  const chat = deps.callChat || callOpenRouter;
+  const encodeAudio = deps.encodeAudio || encodeBlobToWav;
+  const recordings = (Array.isArray(audioItems) ? audioItems : []).filter((r) => r && r.blob && r.blob.size > 0);
+  if (!recordings.length) {
+    throw new Error('No voice recording was captured for this session. Retry and speak when the examiner pauses.');
+  }
+  const entries = [];
+  const recordingMeta = [];
+  let usedBytes = 0;
+  let skipped = 0;
+  let totalSeconds = 0;
+  for (const rec of recordings) {
+    const remaining = MAX_TOTAL_AUDIO_BYTES - usedBytes;
+    if (remaining < 64 * 1024) { skipped += 1; continue; }
+    const maxSeconds = Math.min(MAX_SINGLE_AUDIO_SECONDS, Math.floor(remaining / (AUDIO_SAMPLE_RATE * 2)));
+    if (maxSeconds < 1) { skipped += 1; continue; }
+    let wav;
+    try {
+      wav = await encodeAudio(rec.blob, { maxSeconds });
+    } catch (err) {
+      if (entries.length === 0) throw err;
+      skipped += 1;
+      continue;
+    }
+    const byteLen = wav.bytes?.length ?? Math.floor((wav.base64?.length || 0) * 0.75);
+    if (usedBytes + byteLen > MAX_TOTAL_AUDIO_BYTES) { skipped += 1; continue; }
+    const label = rec.label || `Answer ${entries.length + 1}`;
+    const startSec = rec.startSec != null ? Number(rec.startSec) : attempt?.speaking?.recordings?.[entries.length]?.startSec;
+    const seconds = rec.seconds != null ? Number(rec.seconds) : attempt?.speaking?.recordings?.[entries.length]?.seconds;
+    entries.push({
+      label: `${label}${startSec != null && Number.isFinite(startSec) ? ` (at ${simTime(startSec)}${seconds ? `, ~${Math.round(seconds)}s` : ''})` : ''}`,
+      base64: wav.base64,
+    });
+    recordingMeta.push({ label, startSec, seconds });
+    usedBytes += byteLen;
+    totalSeconds += Number(wav.seconds) || Number(seconds) || 0;
+  }
+  if (!entries.length) throw new Error('The recordings could not be prepared for AI grading. Try recording again in Chrome or Android.');
+  const uploadNote = skipped > 0
+    ? `${skipped} recording${skipped === 1 ? ' was' : 's were'} omitted or shortened to stay within the upload size limit; assess the audio provided.`
+    : '';
+  const messages = buildSimulatorMessages(video, attempt, entries, uploadNote, recordingMeta);
+  const res = await chat({
+    apiKey: settings.apiKey,
+    model: settings.model || DEFAULT_AI_MODEL,
+    messages,
+    maxTokens: 2800,
+    temperature: 0.1,
+    timeoutMs: 240000,
+  });
+  const raw = parseAiJson(res.text);
+  const normalized = normalizeSimulatorAi(raw);
+  return {
+    status: 'done',
+    kind: 'simulator',
+    provider: 'openrouter',
+    model: res.model || settings.model || DEFAULT_AI_MODEL,
+    gradedAt: new Date().toISOString(),
+    band: normalized.band,
+    criteria: normalized.criteria,
+    strengths: normalized.strengths,
+    improvements: normalized.improvements,
+    feedback: normalized.feedback,
+    interactionAnalysis: normalized.interactionAnalysis,
+    questionBreakdown: normalized.questionBreakdown,
+    transcript: normalized.transcript,
+    audio: { recordings: entries.length, skipped, seconds: Math.round(totalSeconds), truncated: skipped > 0 },
+    usage: res.usage || null,
+  };
+}
+
 /* ---------------- Browser audio → WAV ---------------- */
 
 export const MAX_TOTAL_AUDIO_BYTES = 8 * 1024 * 1024;
 export const MAX_SINGLE_AUDIO_SECONDS = 150;
 const AUDIO_SAMPLE_RATE = 16000;
 
-function encodeWavPcm16(samples, sampleRate) {
+export function encodeWavPcm16(samples, sampleRate = 16000) {
   const buffer = new ArrayBuffer(44 + samples.length * 2);
   const view = new DataView(buffer);
   const writeStr = (offset, str) => {
@@ -566,6 +731,10 @@ function bytesToBase64(bytes) {
     binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
   }
   return btoa(binary);
+}
+
+export function samplesToWavBlob(samples, sampleRate = 16000) {
+  return new Blob([encodeWavPcm16(samples, sampleRate)], { type: 'audio/wav' });
 }
 
 /**

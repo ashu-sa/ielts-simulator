@@ -1,7 +1,7 @@
 import React, { useEffect } from 'react';
 import { HashRouter, Link, Navigate, NavLink, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import {
-  BookOpenCheck, ChartNoAxesColumnIncreasing, Layers3, LayoutDashboard, Settings, ShieldCheck, Sparkles, StickyNote,
+  BookOpenCheck, ChartNoAxesColumnIncreasing, Layers3, LayoutDashboard, Mic, Settings, ShieldCheck, Sparkles, StickyNote,
 } from 'lucide-react';
 import BookSwitcher from './components/BookSwitcher.jsx';
 import UpdateNotice from './components/UpdateNotice.jsx';
@@ -23,11 +23,15 @@ import ResourcesPage from './pages/ResourcesPage.jsx';
 import StickyNotesPage from './pages/StickyNotesPage.jsx';
 import MockBreakPage from './pages/MockBreakPage.jsx';
 import SettingsPage from './pages/SettingsPage.jsx';
+import SpeakingSimulatorPage from './pages/SpeakingSimulatorPage.jsx';
+import SpeakingSimulatorSessionPage from './pages/SpeakingSimulatorSessionPage.jsx';
+import SimulatorResultPage from './pages/SimulatorResultPage.jsx';
 
 const NAV = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
   { to: '/tests', label: 'Practice tests', icon: BookOpenCheck },
   { to: '/part-mocks', label: 'Part mocks', icon: Layers3 },
+  { to: '/speaking-simulator', label: 'Speaking Simulator', icon: Mic },
   { to: '/notes', label: 'Sticky notes', icon: StickyNote },
   { to: '/results', label: 'Results', icon: ChartNoAxesColumnIncreasing },
   { to: '/resources', label: 'Study resources', icon: Sparkles },
@@ -56,12 +60,13 @@ function AppShell() {
     '/': 'Dashboard',
     '/tests': 'Practice tests',
     '/part-mocks': 'Part mocks & part practice',
+    '/speaking-simulator': 'Speaking Simulator',
     '/notes': 'Sticky notes & tips',
     '/results': 'Results',
     '/resources': 'Study resources',
     '/settings': 'AI grading settings',
   };
-  const title = location.pathname.startsWith('/test/') ? 'Test overview' : location.pathname.startsWith('/result/') ? 'Result' : location.pathname.startsWith('/mock-report/') ? 'Mock report' : titleMap[location.pathname] || 'IELTS Simulator';
+  const title = location.pathname.startsWith('/test/') ? 'Test overview' : location.pathname.startsWith('/result/') ? 'Result' : location.pathname.startsWith('/mock-report/') ? 'Mock report' : location.pathname.startsWith('/speaking-simulator/result/') ? 'Simulator result' : titleMap[location.pathname] || 'IELTS Simulator';
 
   return (
     <div className="app-shell">
@@ -149,6 +154,7 @@ export default function App() {
       <Routes>
         <Route path="/exam/:section/:testId" element={<ExamPage />} />
         <Route path="/mock-break/:mockId" element={<MockBreakPage />} />
+        <Route path="/speaking-simulator/:videoId" element={<SpeakingSimulatorSessionPage />} />
         <Route path="/part/:section/:testId/:partNo" element={<PartExamPage />} />
         <Route element={<AppShell />}>
           <Route path="/" element={<Dashboard />} />
@@ -161,6 +167,8 @@ export default function App() {
           <Route path="/resources" element={<ResourcesPage />} />
           <Route path="/notes" element={<StickyNotesPage />} />
           <Route path="/settings" element={<SettingsPage />} />
+          <Route path="/speaking-simulator" element={<SpeakingSimulatorPage />} />
+          <Route path="/speaking-simulator/result/:attemptId" element={<SimulatorResultPage />} />
           <Route path="/flashcards" element={<LegacyFlashcardsRedirect />} />
           <Route path="*" element={<div className="empty-state"><h2>Page not found</h2><Link to="/" className="btn btn-primary">Back to dashboard</Link></div>} />
         </Route>
